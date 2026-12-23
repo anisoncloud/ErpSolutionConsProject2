@@ -7,10 +7,13 @@ namespace Erp.Core.Contracts.Inventory
     /// </summary>
     public record ProjectMaterialFilter(IReadOnlyCollection<int> ProjectIds, IReadOnlyCollection<int> WarehouseIds, DateTime? From = null, DateTime? To = null);
 
-    /// <summary>One posted purchase line. <see cref="ProjectId"/>: the direct purchase's project; for a receipt, empty (its store's project).</summary>
+    /// <summary>
+    /// One purchase line. <see cref="ProjectId"/>: the direct purchase's or purchase order's project; for a receipt, empty (its
+    /// store's project). <see cref="Received"/>: purchase order lines only, the quantity received so far.
+    /// </summary>
     public record MaterialPurchaseLine(DateTime Date, string Source, int DocumentId, string Number, int? ProjectId, int WarehouseId, string Seller,
         bool HasSupplier, int ProductId, string ProductCode, string ProductName, string? Unit, bool IsStocked, decimal Quantity, decimal Rate,
-        decimal Amount, decimal? Trucks, string? VehicleNo, string? ChallanNo);
+        decimal Amount, decimal? Trucks, string? VehicleNo, string? ChallanNo, decimal? Received = null);
 
     /// <summary>One posted stock issue line, valued at the average cost of the day it was issued.</summary>
     public record MaterialIssueLine(DateTime Date, int IssueId, string Number, int? ProjectId, string? WorkArea, string IssuedTo,
@@ -25,15 +28,14 @@ namespace Erp.Core.Contracts.Inventory
 
     /// <summary>
     /// A purchase order for a project with money paid on it. <see cref="Paid"/> and <see cref="Received"/> (value of the posted
-    /// goods receipts, any store) are as of the filter's end. Paid ahead = paid − received when more was paid; what is received
-    /// is counted as material bought, so only the part paid ahead is added to the project's spending, and as goods arrive it moves
-    /// to materials bought. <see cref="AheadAtStart"/>: paid ahead the day before the filter's start (0 without a start).
+    /// goods receipts, any store) are as of the filter's end. Paid ahead = paid − received when more was paid. Project
+    /// spending counts the order itself (<see cref="IProjectMaterialReport.BoughtLinesAsync"/>), not these payments. <see cref="AheadAtStart"/>: paid ahead the day before the filter's start (0 without a start).
     /// </summary>
     public record OrderPaidAheadRow(int OrderId, string Number, int ProjectId, string Supplier, DateTime OrderDate, string Status,
         decimal OrderTotal, decimal Paid, decimal Received, decimal AheadAtStart, IReadOnlyList<OrderPaymentLine> Payments)
     {
         public decimal AheadAtEnd => Math.Max(0, Paid - Received);
-        /// <summary>What the period adds to spending for this order beyond the goods received in it.</summary>
+        /// <summary>How much more is paid ahead at the period's end than at its start.</summary>
         public decimal AheadChange => AheadAtEnd - AheadAtStart;
         public decimal StillToReceive => Math.Max(0, OrderTotal - Received);
     }
@@ -43,6 +45,12 @@ namespace Erp.Core.Contracts.Inventory
     {
         /// <summary>Posted (not reversed) direct purchase and goods receipt lines, oldest first.</summary>
         Task<IReadOnlyList<MaterialPurchaseLine>> PurchaseLinesAsync(ProjectMaterialFilter filter);
+        /// <summary>
+        /// What was bought, counted when it is ordered: the projects' purchase orders (approved or later, by order date, at the
+        /// ordered quantity; an order closed short at the received quantity), posted direct purchases, and posted receipts into the
+        /// stores on orders that have no project. Receipts of an order with a project are left out: the order counts already.
+        /// </summary>
+        Task<IReadOnlyList<MaterialPurchaseLine>> BoughtLinesAsync(ProjectMaterialFilter filter);
         /// <summary>Posted (not reversed) issue lines, oldest first.</summary>
         Task<IReadOnlyList<MaterialIssueLine>> IssueLinesAsync(ProjectMaterialFilter filter);
         /// <summary>Opening, received, issued, other and closing per product of one store, from its movement ledger.</summary>

@@ -21,7 +21,7 @@ namespace Erp.Modules.Construction.Services
         /// <summary>The project's site store: opening, received, issued, other, closing.</summary>
         Task<IReadOnlyList<MaterialBalanceRow>> MaterialBalanceAsync(int projectId, DateTime from, DateTime to);
         Task<CostByMonthReport> CostsByMonthAsync(int? projectId, DateTime from, DateTime to);
-        /// <summary>Everything spent on one project, materials counted when bought; null when there is no such project.</summary>
+        /// <summary>Everything spent on one project, materials counted in full when ordered; null when there is no such project.</summary>
         Task<ProjectSpendingReport?> SpendingAsync(int projectId, DateTime? from, DateTime? to);
     }
 
@@ -56,18 +56,17 @@ namespace Erp.Modules.Construction.Services
             var projects = await ProjectsAsync(projectId);
             if (_materials is null || projects.Count == 0) return new MaterialPurchaseReport();
             var lines = (await _materials.PurchaseLinesAsync(Filter(projects, from, to))).Where(l => Matches(term, l.ProductCode, l.ProductName)).ToList();
-            return new MaterialPurchaseReport
-            {
-                Lines = lines,
-                Summary = lines.GroupBy(l => l.ProductId).Select(g => new MaterialPurchaseSummaryRow
-                {
-                    ProductId = g.Key, ProductCode = g.First().ProductCode, ProductName = g.First().ProductName, Unit = g.First().Unit, IsStocked = g.First().IsStocked,
-                    Quantity = g.Sum(l => l.Quantity), Amount = g.Sum(l => l.Amount), MinRate = g.Min(l => l.Rate), MaxRate = g.Max(l => l.Rate),
-                    Trucks = g.Sum(l => l.Trucks ?? 0), FromSuppliers = g.Where(l => l.HasSupplier).Sum(l => l.Amount),
-                    FromShops = g.Where(l => !l.HasSupplier).Sum(l => l.Amount), Purchases = g.Select(l => (l.Source, l.DocumentId)).Distinct().Count()
-                }).OrderBy(r => r.ProductCode).ToList()
-            };
+            return new MaterialPurchaseReport { Lines = lines, Summary = Summarise(lines) };
         }
+
+        private static List<MaterialPurchaseSummaryRow> Summarise(List<MaterialPurchaseLine> lines) =>
+            lines.GroupBy(l => l.ProductId).Select(g => new MaterialPurchaseSummaryRow
+            {
+                ProductId = g.Key, ProductCode = g.First().ProductCode, ProductName = g.First().ProductName, Unit = g.First().Unit, IsStocked = g.First().IsStocked,
+                Quantity = g.Sum(l => l.Quantity), Amount = g.Sum(l => l.Amount), MinRate = g.Min(l => l.Rate), MaxRate = g.Max(l => l.Rate),
+                Trucks = g.Sum(l => l.Trucks ?? 0), FromSuppliers = g.Where(l => l.HasSupplier).Sum(l => l.Amount),
+                FromShops = g.Where(l => !l.HasSupplier).Sum(l => l.Amount), Purchases = g.Select(l => (l.Source, l.DocumentId)).Distinct().Count()
+            }).OrderBy(r => r.ProductCode).ToList();
 
         public async Task<MaterialConsumptionReport> MaterialConsumptionAsync(int? projectId, DateTime? from, DateTime? to, string? term = null)
         {
@@ -110,6 +109,7 @@ namespace Erp.Modules.Construction.Services
             var end = to?.Date ?? DateTime.MaxValue.Date;
 
             List<MaterialPurchaseLine> purchases = new();
+            List<MaterialPurchaseLine> bought = new();
             List<MaterialIssueLine> issues = new();
             List<OrderPaidAheadRow> paidOrders = new();
             var inStore = new Dictionary<int, decimal>();
@@ -117,6 +117,7 @@ namespace Erp.Modules.Construction.Services
             {
                 var filter = Filter(projects, from, to);
                 purchases = (await _materials.PurchaseLinesAsync(filter)).ToList();
+                bought = (await _materials.BoughtLinesAsync(filter)).ToList();
                 issues = (await _materials.IssueLinesAsync(filter)).ToList();
                 paidOrders = (await _materials.OrdersPaidAheadAsync(filter)).ToList();
                 var asOf = to?.Date ?? DateTime.Today;   // the closing value counts every movement up to that day
@@ -144,6 +145,7 @@ namespace Erp.Modules.Construction.Services
             return projects.Select(p =>
             {
                 var mine = purchases.Where(l => ProjectOf(l, projects) == p.Id).ToList();
+                var myBought = bought.Where(l => ProjectOf(l, projects) == p.Id).ToList();
                 var myExpenses = expenses.Where(e => e.ProjectId == p.Id).SelectMany(e => e.Lines).ToList();
                 var myContractor = contractor.Where(t => workOrders[t.WorkOrderId] == p.Id).ToList();
                 return new ProjectCostDto
@@ -152,7 +154,8 @@ namespace Erp.Modules.Construction.Services
                     MaterialConsumed = issues.Where(i => i.ProjectId == p.Id).Sum(i => i.Value),
                     NotStocked = mine.Where(l => !l.IsStocked).Sum(l => l.Amount),
                     MaterialsBought = mine.Where(l => l.IsStocked).Sum(l => l.Amount),
-                    MaterialsPaidAhead = paidOrders.Where(o => o.ProjectId == p.Id).Sum(o => o.AheadChange),
+                    MaterialsOrdered = myBought.Where(l => l.IsStocked).Sum(l => l.Amount),
+                    NotStockedOrdered = myBought.Where(l => !l.IsStocked).Sum(l => l.Amount),
                     PaidAheadNow = paidOrders.Where(o => o.ProjectId == p.Id).Sum(o => o.AheadAtEnd),
                     MaterialsInStore = inStore.GetValueOrDefault(p.Id),
                     SiteExpenses = myExpenses.Sum(l => l.Amount),
@@ -214,12 +217,14 @@ namespace Erp.Modules.Construction.Services
                 AdvanceOwed = owed.GetValueOrDefault(g.Key)?.Outstanding ?? 0
             }).OrderByDescending(s => s.TotalPaid).ThenBy(s => s.Name).ToList();
 
+            var purchases = _materials is null ? new()
+                : (await _materials.BoughtLinesAsync(Filter(await ProjectsAsync(projectId), from, to))).ToList();
+
             return new ProjectSpendingReport
             {
                 Cost = cost,
-                Materials = (await MaterialPurchasesAsync(projectId, from, to)).Summary,
-                PaidOrders = _materials is null ? new()
-                    : (await _materials.OrdersPaidAheadAsync(Filter(await ProjectsAsync(projectId), from, to))).ToList(),
+                Materials = Summarise(purchases),
+                Purchases = purchases,
                 ContractorBills = bills.GroupBy(b => workOrders[b.WorkOrderId])
                     .Select(g => new CostLine { Name = contractors.GetValueOrDefault(g.Key) ?? "?", Amount = g.Sum(b => b.Amount) })
                     .OrderByDescending(c => c.Amount).ToList(),

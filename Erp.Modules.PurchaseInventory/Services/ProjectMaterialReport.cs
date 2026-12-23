@@ -17,7 +17,18 @@ namespace Erp.Modules.PurchaseInventory.Services
             return await _uow.Products.Query().AsNoTracking().Include(p => p.UnitOfMeasure).Where(p => list.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
         }
 
-        public async Task<IReadOnlyList<MaterialPurchaseLine>> PurchaseLinesAsync(ProjectMaterialFilter f)
+        public Task<IReadOnlyList<MaterialPurchaseLine>> PurchaseLinesAsync(ProjectMaterialFilter f) => LinesAsync(f, ordered: false);
+
+        public Task<IReadOnlyList<MaterialPurchaseLine>> BoughtLinesAsync(ProjectMaterialFilter f) => LinesAsync(f, ordered: true);
+
+        /// <summary>Statuses in which an order counts as bought.</summary>
+        private static readonly PurchaseOrderStatus[] Placed =
+        {
+            PurchaseOrderStatus.Approved, PurchaseOrderStatus.Sent, PurchaseOrderStatus.PartiallyReceived, PurchaseOrderStatus.Received, PurchaseOrderStatus.Closed
+        };
+
+        /// <summary>Direct purchases and receipts; with <paramref name="ordered"/>, the projects' orders stand in for their receipts.</summary>
+        private async Task<IReadOnlyList<MaterialPurchaseLine>> LinesAsync(ProjectMaterialFilter f, bool ordered)
         {
             var projects = f.ProjectIds.ToList();
             var stores = f.WarehouseIds.ToList();
@@ -32,16 +43,32 @@ namespace Erp.Modules.PurchaseInventory.Services
                 .Where(r => !r.IsDeleted && r.Status == GoodsReceiptStatus.Posted && r.ReceiptDate >= from && r.ReceiptDate <= to && stores.Contains(r.WarehouseId))
                 .ToListAsync();
 
-            var supplierIds = direct.Where(p => p.SupplierId != null).Select(p => p.SupplierId!.Value).Concat(receipts.Select(r => r.SupplierId)).Distinct().ToList();
+            var orders = new List<PurchaseOrder>();
+            if (ordered)
+            {
+                orders = await _uow.PurchaseOrders.Query().AsNoTracking().Include(o => o.Lines)
+                    .Where(o => !o.IsDeleted && o.ProjectId != null && projects.Contains(o.ProjectId.Value) && Placed.Contains(o.Status)
+                                && o.OrderDate >= from && o.OrderDate <= to)
+                    .ToListAsync();
+                // An order with a project counts as a whole, in its own period: its receipts must not count again.
+                var receivedOrders = receipts.Select(r => r.OrderId).Distinct().ToList();
+                var withProject = await _uow.PurchaseOrders.Query().AsNoTracking()
+                    .Where(o => receivedOrders.Contains(o.Id) && o.ProjectId != null).Select(o => o.Id).ToListAsync();
+                receipts = receipts.Where(r => !withProject.Contains(r.OrderId)).ToList();
+            }
+
+            var supplierIds = direct.Where(p => p.SupplierId != null).Select(p => p.SupplierId!.Value).Concat(receipts.Select(r => r.SupplierId))
+                .Concat(orders.Select(o => o.SupplierId)).Distinct().ToList();
             var suppliers = await _uow.Suppliers.Query().AsNoTracking().Where(s => supplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.Name);
-            var products = await ProductsAsync(direct.SelectMany(p => p.Lines.Select(l => l.ProductId)).Concat(receipts.SelectMany(r => r.Lines.Select(l => l.ProductId))));
+            var products = await ProductsAsync(direct.SelectMany(p => p.Lines.Select(l => l.ProductId)).Concat(receipts.SelectMany(r => r.Lines.Select(l => l.ProductId)))
+                .Concat(orders.SelectMany(o => o.Lines.Select(l => l.ProductId))));
 
             MaterialPurchaseLine Line(DateTime date, string source, int id, string number, int? projectId, int warehouseId, string seller, bool hasSupplier,
-                int productId, decimal quantity, decimal rate, decimal amount, decimal? trucks, string? vehicle, string? challan)
+                int productId, decimal quantity, decimal rate, decimal amount, decimal? trucks, string? vehicle, string? challan, decimal? received = null)
             {
                 var p = products.GetValueOrDefault(productId);
                 return new MaterialPurchaseLine(date, source, id, number, projectId, warehouseId, seller, hasSupplier, productId, p?.Code ?? "?", p?.Name ?? "?",
-                    p?.UnitOfMeasure?.Code, p?.IsStocked ?? true, quantity, rate, amount, trucks, vehicle, challan);
+                    p?.UnitOfMeasure?.Code, p?.IsStocked ?? true, quantity, rate, amount, trucks, vehicle, challan, received);
             }
 
             var lines = new List<MaterialPurchaseLine>();
@@ -57,6 +84,14 @@ namespace Erp.Modules.PurchaseInventory.Services
                 lines.AddRange(r.Lines.Where(l => l.AcceptedQuantity > 0).OrderBy(l => l.Id).Select(l => Line(r.ReceiptDate, "Goods receipt", r.Id, r.Number, null,
                     r.WarehouseId, seller, true, l.ProductId, l.AcceptedQuantity, l.UnitCost, Math.Round(l.AcceptedQuantity * l.UnitCost, 2, MidpointRounding.AwayFromZero),
                     null, null, r.DeliveryNote)));
+            }
+            foreach (var o in orders)
+            {
+                var seller = suppliers.GetValueOrDefault(o.SupplierId) ?? $"Supplier #{o.SupplierId}";
+                var closed = o.Status == PurchaseOrderStatus.Closed;   // closed short: the rest will not come
+                lines.AddRange(o.Lines.Where(l => !closed || l.ReceivedQuantity > 0).OrderBy(l => l.Id).Select(l => Line(o.OrderDate, "Purchase order", o.Id, o.Number,
+                    o.ProjectId, 0, seller, true, l.ProductId, closed ? l.ReceivedQuantity : l.Quantity, l.UnitPrice, closed ? l.ReceivedValue : l.Total,
+                    null, null, null, l.ReceivedQuantity)));
             }
             return lines.OrderBy(l => l.Date).ThenBy(l => l.Number).ToList();
         }

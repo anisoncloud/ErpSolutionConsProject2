@@ -78,8 +78,9 @@ All of them can be filtered by project and dates, and printed.
 - **Project cost:** every project's materials used, items bought that are not stocked, site expenses, contractor bills and
   salaries, the total against the budget, what is still in the store and what is owed to contractors. The project's own
   page shows the same as "Cost so far".
-- **Project spending:** everything spent on one project, with materials counted when **bought** (used or still in the
-  store): each material bought, items not stocked, site expenses by head (labour payment, internet bill, ...), contractor
+- **Project spending:** everything spent on one project, with materials counted in full when **ordered** (used, in the
+  store or still to come): each product's total quantity and amount from the project's approved purchase orders and direct
+  purchases (click **every purchase** to see each one, and how much of an order is received), items not stocked, site expenses by head (labour payment, internet bill, ...), contractor
   bills by contractor, and staff (net salary paid by month plus advances given), with the **total spent** against the
   budget. Staff count as paid: an advance when it is given and a salary net of its advance cut, so an advance is counted
   once. Below it: each person's salary, advances, cuts, total paid and advance still due, and every staff payment (salary

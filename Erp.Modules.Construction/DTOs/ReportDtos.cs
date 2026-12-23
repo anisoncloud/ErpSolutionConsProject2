@@ -73,15 +73,15 @@ namespace Erp.Modules.Construction.DTOs
         public decimal Salaries { get; set; }
         public decimal Total => MaterialConsumed + NotStocked + SiteExpenses + ContractorBills + Salaries;
         /// <summary>
-        /// Money spent: every material bought (used or still in the store) instead of only what was used, and staff as paid
-        /// (salaries net of advance cuts, plus advances when given), so an advance cut from a later salary is counted once.
+        /// Money spent: every material bought, counted in full when it is ordered (used, in the store or still to come), instead of
+        /// only what was used, and staff as paid (salaries net of advance cuts, plus advances when given), so an advance cut from a
+        /// later salary is counted once.
         /// </summary>
-        public decimal TotalSpent => MaterialsBought + NotStocked + MaterialsPaidAhead + SiteExpenses + ContractorBills + StaffPaid;
-        /// <summary>
-        /// Paid to suppliers on the project's purchase orders for goods not received yet: the change in the period (paid ahead at
-        /// its end − at its start). When the goods arrive they count as materials bought, and this goes down by as much.
-        /// </summary>
-        public decimal MaterialsPaidAhead { get; set; }
+        public decimal TotalSpent => MaterialsOrdered + NotStockedOrdered + SiteExpenses + ContractorBills + StaffPaid;
+        /// <summary>Stocked materials bought, counted when ordered (<see cref="IProjectMaterialReport.BoughtLinesAsync"/>).</summary>
+        public decimal MaterialsOrdered { get; set; }
+        /// <summary>Items that are not stocked, counted when ordered.</summary>
+        public decimal NotStockedOrdered { get; set; }
         /// <summary>Paid ahead at the end of the period: goods paid for, still to come.</summary>
         public decimal PaidAheadNow { get; set; }
         /// <summary>Net salary paid on the project's posted sheets (gross − advance cut − other cuts), by the month they are for.</summary>
@@ -91,7 +91,7 @@ namespace Erp.Modules.Construction.DTOs
         public decimal StaffPaid => SalariesPaid + AdvancesPaid;
         public decimal? BudgetUsedPercent => Budget > 0 ? Math.Round(Total * 100 / Budget, 1, MidpointRounding.AwayFromZero) : null;
         public decimal? BudgetLeft => Budget > 0 ? Budget - Total : null;
-        /// <summary>Stocked materials bought for the project (into its store or tagged with it).</summary>
+        /// <summary>Stocked materials received for the project (into its store or tagged with it).</summary>
         public decimal MaterialsBought { get; set; }
         /// <summary>Value of what is in the site store now.</summary>
         public decimal MaterialsInStore { get; set; }
@@ -108,9 +108,10 @@ namespace Erp.Modules.Construction.DTOs
     public class ProjectSpendingReport
     {
         public ProjectCostDto Cost { get; set; } = new();
+        /// <summary>Each product's total quantity and amount bought, counted when ordered.</summary>
         public List<MaterialPurchaseSummaryRow> Materials { get; set; } = new();
-        /// <summary>The project's purchase orders with money paid on them: paid, received, still to come, every payment.</summary>
-        public List<Erp.Core.Contracts.Inventory.OrderPaidAheadRow> PaidOrders { get; set; } = new();
+        /// <summary>Every purchase behind <see cref="Materials"/>: order lines at the ordered quantity, direct purchases, other receipts.</summary>
+        public List<MaterialPurchaseLine> Purchases { get; set; } = new();
         public List<CostLine> ContractorBills { get; set; } = new();
         /// <summary>Net salary paid per month (the month the salary is for).</summary>
         public List<CostLine> Salaries { get; set; } = new();

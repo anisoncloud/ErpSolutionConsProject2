@@ -97,6 +97,39 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
         }
 
         [Fact]
+        public async Task Bought_lines_count_a_projects_order_in_full_once_approved_and_not_its_receipts_again()
+        {
+            await BuyAsync(5, null, (ProductId, 3, 7, null));                 // direct purchase: 21
+            await Orders().SaveOrderAsync(new OrderEditDto { SupplierId = SupplierId, ExpectedDate = Today, ProjectId = 5,
+                Lines = { new OrderLineEditDto { ProductId = ProductId, Quantity = 77, UnitPrice = 5 } } });   // a draft does not count
+            var order = await ApprovedOrderAsync();                           // 10 x 5 + 1 service x 100
+            Assert.Equal(21m, (await Report().BoughtLinesAsync(P1())).Sum(l => l.Amount));   // no project on it yet
+            await Orders().SetOrderProjectAsync(order, 5);
+            Assert.Equal(171m, (await Report().BoughtLinesAsync(P1())).Sum(l => l.Amount));
+
+            await ReceivedAsync(order, 4);
+            var lines = await Report().BoughtLinesAsync(P1());
+            Assert.Equal(171m, lines.Sum(l => l.Amount));                     // receiving changes nothing
+            var goods = lines.Single(l => l.Source == "Purchase order" && l.ProductId == ProductId);
+            Assert.Equal((10m, 5m, 50m, 4m, 5), (goods.Quantity, goods.Rate, goods.Amount, goods.Received!.Value, goods.ProjectId!.Value));
+            Assert.Equal(41m, (await Report().PurchaseLinesAsync(P1())).Sum(l => l.Amount));   // received: 21 + 4 x 5
+            Assert.Empty(await Report().BoughtLinesAsync(P1(Today.AddDays(1))));
+            Assert.Empty(await Report().BoughtLinesAsync(new ProjectMaterialFilter(new[] { 6 }, Array.Empty<int>())));
+
+            // Closed short: only what came.
+            await Orders().CloseOrderAsync(order, "The rest will not come");
+            Assert.Equal(41m, (await Report().BoughtLinesAsync(P1())).Sum(l => l.Amount));
+        }
+
+        [Fact]
+        public async Task Bought_lines_count_receipts_into_the_site_store_on_an_order_without_a_project()
+        {
+            await PostedReceiptAsync(await ApprovedOrderAsync(), 4);
+            var line = Assert.Single(await Report().BoughtLinesAsync(new ProjectMaterialFilter(new[] { 5 }, new[] { _store, WarehouseId })), l => l.IsStocked);
+            Assert.Equal(("Goods receipt", 20m), (line.Source, line.Amount));
+        }
+
+        [Fact]
         public async Task An_order_for_a_project_is_not_received_into_another_projects_store_nor_set_to_a_closed_project()
         {
             using (var db = Db())
