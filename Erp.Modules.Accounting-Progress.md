@@ -43,6 +43,16 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-23 (remove a match, so a matched voucher can be reversed)
+- Problem: reversing a payment, receipt, note, invoice or bill that was matched, even in part, was refused with "Remove the matches
+  first", but no screen could remove a match.
+- `IPartyService.RemoveMatchAsync` (needs `Voucher.Post`, audited as `RemoveMatch`): both documents get the amount back as
+  outstanding; the ledger does not change. The match between a voucher and its own reversal cannot be removed.
+- Voucher page: **Remove match** beside each match (`Party/RemoveMatch`); the refusal message says where it is.
+- A match made by Sales or Purchase & Inventory can be removed too. It then shows there as not matched and can be made again.
+- Tests: 2 new in Purchase & Inventory's `AccountingIntegrationTests` (unmatched payment reversed; matched payment refused, match
+  removed, reversed). Not checked in a browser. No migration. Commit `64b9a9f`.
+
 ### 2026-12-23 (for Purchase & Inventory: supplier payments against orders, matching)
 - `IPurchaseAccountingGateway` (Erp.Core) gets `CreateDraftSupplierPaymentAsync` (a draft **payment** voucher: Dr the supplier's
   payable, Cr cash or bank, unmatched, locked to its source like Sales' receipts), `SettleAsync` (matches posted payments to
