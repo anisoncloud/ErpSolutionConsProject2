@@ -43,6 +43,15 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-24 (voucher numbers: never give one that is already used)
+- Problem: reversing a posted payment failed with a duplicate key on `IX_Voucher_CompanyId_VoucherType_VoucherNo`. The counter
+  belongs to the fiscal year but the number is written with the year's name, so two years with one name, or a counter that fell
+  behind, gave a used number again. Which of the two happened in the user's database was not checked.
+- `VoucherService.LastUsedNumberAsync` + `VoucherSequence.SkipTo`: posting, reversing and the preview move past used numbers. A clash
+  between two users posting at once now shows "Another posting was in progress" instead of an error page.
+- `FiscalYearService.CreateAsync` refuses a name that another fiscal year already has (existing years are not changed).
+- Tests: 2 new in Purchase & Inventory's `AccountingIntegrationTests` (both failed before the fix). No migration. Commit `f1d49f7`.
+
 ### 2026-12-23 (remove a match, so a matched voucher can be reversed)
 - Problem: reversing a payment, receipt, note, invoice or bill that was matched, even in part, was refused with "Remove the matches
   first", but no screen could remove a match.
