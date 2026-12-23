@@ -20,6 +20,9 @@ namespace Erp.Modules.Accounting.Entities
         /// <summary>Takes the next number. Must run inside the posting transaction so a rollback also releases the number.</summary>
         public int Next() => ++LastNumber;
 
+        /// <summary>Moves the counter past numbers that are already used, so <see cref="Next"/> gives a free one. Never moves back.</summary>
+        public void SkipTo(int lastUsed) => LastNumber = Math.Max(LastNumber, lastUsed);
+
         public static string Format(VoucherType type, string fiscalYearName, int number) =>
             $"{Prefix(type)}-{fiscalYearName}-{number:D5}";
 

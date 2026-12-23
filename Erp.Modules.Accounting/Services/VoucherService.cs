@@ -256,7 +256,8 @@ namespace Erp.Modules.Accounting.Services
                 var seq = await FindSequenceAsync(voucher.CompanyId, voucher.VoucherType, period.FiscalYearId);
                 var year = await _uow.FiscalYears.GetByIdAsync(period.FiscalYearId);
                 if (year != null)
-                    preview.NextVoucherNo = VoucherSequence.Format(voucher.VoucherType, year.Name, (seq?.LastNumber ?? 0) + 1);
+                    preview.NextVoucherNo = VoucherSequence.Format(voucher.VoucherType, year.Name,
+                        await LastUsedNumberAsync(voucher.CompanyId, voucher.VoucherType, year.Name, seq?.LastNumber ?? 0) + 1);
             }
             return preview;
         }
@@ -335,6 +336,7 @@ namespace Erp.Modules.Accounting.Services
                 seq = VoucherSequence.Create(voucher.CompanyId, voucher.VoucherType, year.Id);
                 await _uow.VoucherSequences.AddAsync(seq);
             }
+            seq.SkipTo(await LastUsedNumberAsync(voucher.CompanyId, voucher.VoucherType, year.Name, seq.LastNumber));
             var number = VoucherSequence.Format(voucher.VoucherType, year.Name, seq.Next());
 
             var before = Snapshot(voucher);
@@ -371,11 +373,27 @@ namespace Erp.Modules.Accounting.Services
         private Task<VoucherSequence?> FindSequenceAsync(int? companyId, VoucherType type, int fiscalYearId) =>
             _uow.VoucherSequences.FirstOrDefaultAsync(s => s.CompanyId == companyId && s.VoucherType == type && s.FiscalYearId == fiscalYearId);
 
+        /// <summary>
+        /// The counter's last number, moved past any that vouchers already carry. The counter belongs to the fiscal year but the number is
+        /// written with the year's name, so two years with one name (or a counter that fell behind) would otherwise give a number twice.
+        /// </summary>
+        private async Task<int> LastUsedNumberAsync(int? companyId, VoucherType type, string yearName, int last)
+        {
+            while (true)
+            {
+                var next = VoucherSequence.Format(type, yearName, last + 1);
+                if (!await _uow.Vouchers.ExistsAsync(v => v.CompanyId == companyId && v.VoucherType == type && v.VoucherNo == next && !v.IsDeleted))
+                    return last;
+                last++;
+            }
+        }
+
         /// <summary>One transaction per posting. A concurrent poster hitting the same sequence loses and is asked to retry, so numbers stay gap-free.</summary>
         private async Task<T> RunPostingAsync<T>(Func<Task<T>> work)
         {
             try { return await _uow.ExecuteInTransactionAsync(work); }
-            catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException?.Message.Contains("IX_VoucherSequence") == true)
+            catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException?.Message.Contains("IX_VoucherSequence") == true
+                || ex.InnerException?.Message.Contains("IX_Voucher_CompanyId_VoucherType_VoucherNo") == true)
             {
                 throw new AccountingDomainException("Another posting was in progress. Nothing was posted; please try again.");
             }

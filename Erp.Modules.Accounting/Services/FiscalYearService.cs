@@ -58,6 +58,9 @@ namespace Erp.Modules.Accounting.Services
             var year = FiscalYear.Create(_user.CompanyId, name, startMonth);
             if (await _uow.FiscalYears.OverlapsAsync(_user.CompanyId, year.StartDate, year.EndDate))
                 throw new AccountingDomainException("The fiscal year overlaps an existing fiscal year.");
+            // Voucher numbers are written with the year's name, so it must be unique.
+            if ((await _uow.FiscalYears.ListAsync(_user.CompanyId)).Any(y => string.Equals(y.Name, year.Name, StringComparison.OrdinalIgnoreCase)))
+                throw new AccountingDomainException($"There is already a fiscal year named '{year.Name}'. Choose another name.");
             year.CreatedBy = _user.UserName;
             foreach (var p in year.Periods) p.CreatedBy = _user.UserName;
 

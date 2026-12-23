@@ -594,6 +594,43 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
         }
 
         [Fact]
+        public async Task A_reversal_never_takes_a_voucher_number_that_is_already_used()
+        {
+            OpenFiscalYear();
+            await Posting().SaveSettingsAsync(Settings());
+            var order = await ApprovedOrderAsync();
+            await PaidAsync(order, 50);
+            await PaidAsync(order, 60);
+            await PostDraftsInAccountingAsync();
+            var payments = Vouchers().Where(v => v.VoucherType == A.Enums.VoucherType.Payment).OrderBy(v => v.VoucherNo).ToList();
+            Assert.Equal(new[] { "PY-FY-00001", "PY-FY-00002" }, payments.Select(v => v.VoucherNo));
+
+            // The counter no longer knows about them, as when a second fiscal year has the same name.
+            using (var db = Db())
+            {
+                db.RemoveRange(db.Set<A.Entities.VoucherSequence>());
+                db.SaveChanges();
+            }
+
+            var first = await AccountingVouchers().ReverseAsync(payments[0].Id, Today, "order cancelled");
+            var second = await AccountingVouchers().ReverseAsync(payments[1].Id, Today, "order cancelled");
+            Assert.Equal("PY-FY-00003", Vouchers().Single(v => v.Id == first).VoucherNo);
+            Assert.Equal("PY-FY-00004", Vouchers().Single(v => v.Id == second).VoucherNo);
+        }
+
+        [Fact]
+        public async Task Two_fiscal_years_cannot_have_the_same_name()
+        {
+            OpenFiscalYear();
+            var uow = Uow();
+            var user = new Accountant();
+            var audit = new A.Services.AuditService(uow, user);
+            var years = new A.Services.FiscalYearService(uow, user, audit, AccountingVouchers(), new NoEvents());
+            var ex = await Assert.ThrowsAsync<A.Entities.AccountingDomainException>(() => years.CreateAsync(" fy ", Today.AddYears(2)));
+            Assert.Contains("already", ex.Message);
+        }
+
+        [Fact]
         public async Task A_partly_matched_supplier_payment_is_reversed_after_its_match_is_removed()
         {
             OpenFiscalYear();
