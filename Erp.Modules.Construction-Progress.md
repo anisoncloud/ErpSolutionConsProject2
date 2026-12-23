@@ -73,6 +73,14 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 
 ## Change log (newest first)
 
+### 2026-12-23 (project spending: purchases and staff on pages of their own)
+- At the user's request, "every purchase" no longer opens inside Project spending, and "Staff: total per person" and "Staff: every
+  payment" are no longer at the bottom of it. New pages `Report/SpendingPurchases` (by product, each purchase with received so
+  far, rate and amount; stocked and not stocked) and `Report/SpendingStaff` (both staff tables), opened from the report with the
+  same project and dates, with a link back. They use the same `SpendingAsync` figures, so their totals match the report.
+- `ReportController.SpendingView`; `_Nav` keeps "Project spending" active on them. User guide updated.
+- No service change, no migration. Screens not tried in a browser. Commit `6e181c4`.
+
 ### 2026-12-23 (project spending: materials bought = what was ordered)
 - Why: the user wants "Materials bought" to show each product's total quantity and amount ordered on purchase orders, not what
   has been received, with the breakdown under "every purchase", and no "Paid to suppliers, goods still to come" section.
