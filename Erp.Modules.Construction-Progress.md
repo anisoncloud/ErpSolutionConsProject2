@@ -29,6 +29,8 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 | 8 | Tests and documentation | Done: 49 Construction tests incl. an end-to-end test on real Accounting; standard roles; user guide `Erp.Modules.Construction-UserGuide.md` |
 
 ## Known gaps
+- Project spending counts an order's price before VAT, and an order not linked to the project ("For project" on the order) counts
+  only for what is received into the site store. Its total therefore differs from the material purchases report (received goods).
 - Reports (slice 7): supplier dues are not per project (suppliers are Accounting parties; the reports link to Accounting's
   supplier aging). Goods receipts count for a project only when received into its site store. Cost is by document date;
   salaries by the month they are for. A product bought in two units would show mixed quantities (one stock unit per product
@@ -70,6 +72,21 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-23 (project spending: materials bought = what was ordered)
+- Why: the user wants "Materials bought" to show each product's total quantity and amount ordered on purchase orders, not what
+  has been received, with the breakdown under "every purchase", and no "Paid to suppliers, goods still to come" section.
+- `ProjectCostDto.MaterialsOrdered` / `NotStockedOrdered` (from the new `IProjectMaterialReport.BoughtLinesAsync`, see the P&I log)
+  replace the received amounts and `MaterialsPaidAhead` (removed) in `TotalSpent`. An order for the project counts in full on its
+  order date once approved, paid or not. `MaterialsBought` is still what was received; project cost, cost by month, material
+  purchases and the consumption report are unchanged.
+- `ProjectSpendingReport.Purchases` replaces `PaidOrders`. Spending view: "every purchase" opens each product's purchases in place
+  (date, order link, supplier, received so far, quantity x rate, amount); the paid-ahead section, the table of paid orders and the
+  "Goods paid for, still to come" line are gone from this report. Project details: "Stocked materials bought (ordered)"; it
+  keeps "Goods paid for, still to come".
+- Supersedes the paid-ahead part of the "project spending counts purchase orders paid ahead" entry below.
+- Tests: the paid-ahead spending test rewritten for the new rule (52 Construction tests); all suites pass. User guide updated.
+  No migration. Screen not tried in a browser. Commit `4765437`.
 
 ### 2026-12-23 (browser walkthrough: forms submitted on P001)
 - With the user's go-ahead, submitted three forms in Chrome on P001, each marked "BROWSER TEST" in its notes and paid from

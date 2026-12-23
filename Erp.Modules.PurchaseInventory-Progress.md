@@ -23,6 +23,7 @@ Same working rules as Accounting: update this file after every step (what was do
 | 9 | Orders paid in full, delivered as needed: payments on orders, upfront bill or bill per delivery, matching the advance | Done (migration `AddOrderPayments` applied 2026-12-23; screens not tried in a browser) |
 
 ## Known gaps
+- Order date: only a draft can change it; there is no limit on how far back it can go.
 - Orders paid in advance: matching is by a button on the order (Accounting must have posted both the payment and the bill);
   the payment is not split between orders (one order per payment). No refund of an unused advance or of the prepaid balance
   of an order closed short: a debit note / refund is entered in Accounting. The upfront bill is the order total before tax with
@@ -30,8 +31,8 @@ Same working rules as Accounting: update this file after every step (what was do
   schedule (installments are called off as needed). A payment above the order total is allowed (tax). Payments and upfront
   bills use `PI.Invoice.Manage` (no separate permission). An upfront bill reversed in Accounting can be taken back and entered
   again only under a new bill number (the key holds it).
-- Orders for a project: goods of such an order received into a general store reduce what is paid ahead but are not the
-  project's materials (the project's spending then misses them); receive into the site store. Payments above the order total
+- Orders for a project: goods of such an order received into a general store count in the project's spending (the order does) but
+  not in its material reports or site store; receive into the site store. Payments above the order total
   (e.g. VAT) stay as paid ahead after full delivery.
 - Direct purchases: a supplier paid at the moment of a credit purchase is paid with a payment voucher in Accounting (no payment
   on the purchase). A posted purchase is reversed here only while Accounting holds no live voucher for it (none, deleted, or
@@ -60,6 +61,22 @@ Same working rules as Accounting: update this file after every step (what was do
 - Self-approval: the person who prepared a requisition or order cannot approve it unless their role holds `PI.Approval.Self`, which no role gets by default (so a single Admin cannot approve their own documents; add a second user, or grant it on purpose).
 
 ## Change log (newest first)
+
+### 2026-12-23 (for Construction: what was bought, counted when ordered)
+- `IProjectMaterialReport.BoughtLinesAsync`: the projects' purchase orders (approved, sent, partly received, received; closed
+  short at the received quantity) by order date at the ordered quantity, posted direct purchases, and posted receipts into the
+  site stores on orders without a project (receipts of an order with a project are left out, so nothing counts twice).
+  `MaterialPurchaseLine.Received` (order lines). `PurchaseLinesAsync` is unchanged; both share `ProjectMaterialReport.LinesAsync`.
+- Tests: 2 new in `ProjectMaterialReportTests` (148 PI tests); all suites pass. No migration. Commit `4765437`.
+
+### 2026-12-23 (order date can be chosen, also in the past)
+- Why: an order made earlier but entered later always got today's date; the user asked to select previous dates.
+- The order form (new and edit, while the order is a draft) has "Order date": today by default, any earlier date, never the future.
+  Expected delivery can no longer be before the order date (it was: before today), so an old order can keep its real delivery date.
+  `PurchaseOrder.Create/SetHeader` take an optional `orderDate`; `OrderEditDto.OrderDate`; `PurchasingService.SaveOrderAsync`.
+- Goods receipts can be dated from the order date on (existing rule). The order number still uses the year it is entered in, and
+  orders made from a requisition or RFQ start with today's date (change it by editing the draft).
+- Tests: 2 new (146 PI tests); all suites pass. No migration (the column existed). Screen not tried in a browser. Commit `023c2bf`.
 
 ### 2026-12-23 (purchase orders for a construction project)
 - `PurchaseOrder.ProjectId` (soft link, optional; `SetProject`), on the order form ("For project") and changeable on the order
