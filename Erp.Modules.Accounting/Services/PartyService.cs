@@ -19,6 +19,8 @@ namespace Erp.Modules.Accounting.Services
         Task<List<OpenItemDto>> GetOutstandingChargesAsync(int partyId);
         /// <summary>Matches an unallocated credit (advance, credit note) to a charge after the fact.</summary>
         Task AllocateAsync(ManualAllocationDto dto);
+        /// <summary>Removes an applied match: both documents get the amount back as outstanding. The ledger does not change.</summary>
+        Task RemoveMatchAsync(int allocationId);
         /// <summary>Control accounts a party of this kind may use.</summary>
         Task<List<AccountNodeDto>> GetControlAccountsAsync(PartyKind kind);
     }
@@ -155,6 +157,26 @@ namespace Erp.Modules.Accounting.Services
                 await _uow.Allocations.AddAsync(allocation);
                 await _uow.SaveChangesAsync();
                 await _audit.LogAsync("Allocate", "OpenItem", charge.Id, after: new { credit = credit.VoucherNo, charge = charge.VoucherNo, dto.Amount });
+                await _uow.SaveChangesAsync();
+            });
+        }
+
+        public async Task RemoveMatchAsync(int allocationId)
+        {
+            _user.Require(AccountingPermissions.VoucherPost);
+            await _uow.ExecuteInTransactionAsync(async () =>
+            {
+                var match = await _uow.Allocations.FirstOrDefaultAsync(a => a.Id == allocationId && a.IsApplied && !a.IsDeleted && a.CompanyId == _user.CompanyId)
+                            ?? throw new AccountingDomainException("The match was not found. It may already have been removed.");
+                var credit = await _uow.OpenItems.GetAsync(match.CreditItemId ?? 0, _user.CompanyId) ?? throw new AccountingDomainException("The credit was not found.");
+                var charge = await _uow.OpenItems.GetAsync(match.ChargeItemId, _user.CompanyId) ?? throw new AccountingDomainException("The invoice/bill was not found.");
+                var creditVoucher = await _uow.Vouchers.GetByIdAsync(credit.VoucherId);
+                if (creditVoucher?.ReversedByVoucherId == charge.VoucherId || creditVoucher?.ReversesVoucherId == charge.VoucherId)
+                    throw new AccountingDomainException("This match joins a voucher to its reversal and cannot be removed.");
+                match.Unapply(credit, charge);
+                match.UpdatedBy = _user.UserName;
+                match.UpdatedAt = DateTime.UtcNow;
+                await _audit.LogAsync("RemoveMatch", "OpenItem", charge.Id, before: new { credit = credit.VoucherNo, charge = charge.VoucherNo, match.Amount });
                 await _uow.SaveChangesAsync();
             });
         }

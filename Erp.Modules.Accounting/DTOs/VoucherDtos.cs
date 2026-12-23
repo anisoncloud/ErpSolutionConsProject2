@@ -94,6 +94,8 @@ namespace Erp.Modules.Accounting.DTOs
         public DateTime? DocumentDate { get; set; }
         public decimal Outstanding { get; set; }
         public int? VoucherId { get; set; }
+        /// <summary>Set on an applied match that may be removed; null when it may not (a reversal's own match).</summary>
+        public int? RemovableMatchId { get; set; }
     }
 
     /// <summary>How a posted customer/supplier document stands.</summary>

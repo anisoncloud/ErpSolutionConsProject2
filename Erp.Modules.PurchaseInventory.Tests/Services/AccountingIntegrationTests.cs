@@ -568,6 +568,68 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
             await Refused(() => Payments().CancelPaymentAsync(payment, "wrong"), "Accounting holds a voucher");
         }
 
+        private A.Services.VoucherService AccountingVouchers()
+        {
+            var uow = Uow();
+            var user = new Accountant();
+            return new(uow, user, new A.Services.AuditService(uow, user), new A.Services.BangladeshTaxPolicy(), new NoEvents());
+        }
+
+        [Fact]
+        public async Task An_unmatched_supplier_payment_can_be_reversed_in_Accounting()
+        {
+            OpenFiscalYear();
+            await Posting().SaveSettingsAsync(Settings());
+            var order = await ApprovedOrderAsync();
+            await PaidAsync(order, 150);
+            await PostDraftsInAccountingAsync();
+            var voucherId = (await Payments().GetAsync(order))!.Payments[0].VoucherId!.Value;
+
+            var mirror = await AccountingVouchers().ReverseAsync(voucherId, Today, "test entry");
+
+            Assert.Equal(A.Enums.VoucherStatus.Reversed, Vouchers().Single(v => v.Id == voucherId).Status);
+            Assert.Equal(voucherId, Vouchers().Single(v => v.Id == mirror).ReversesVoucherId);
+            using var db = Db();
+            Assert.All(db.Set<A.Entities.OpenItem>().ToList(), i => Assert.Equal(0m, i.OutstandingAmount));
+        }
+
+        [Fact]
+        public async Task A_partly_matched_supplier_payment_is_reversed_after_its_match_is_removed()
+        {
+            OpenFiscalYear();
+            await Posting().SaveSettingsAsync(Settings());
+            var order = await ApprovedOrderAsync();
+            await PaidAsync(order, 150);
+            await PostedReceiptAsync(order, 4);
+            await BilledAsync(order, "B-1");
+            await PostDraftsInAccountingAsync();
+            await Payments().SettleAsync(order);
+            var voucherId = (await Payments().GetAsync(order))!.Payments[0].VoucherId!.Value;
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() => AccountingVouchers().ReverseAsync(voucherId, Today, "test entry"));
+            Assert.Contains("Remove the matches first", ex.Message);
+
+            A.Services.PartyService AccountingParties()
+            {
+                var uow = Uow();
+                var user = new Accountant();
+                return new(uow, user, new A.Services.AuditService(uow, user));
+            }
+            var match = Assert.Single((await AccountingVouchers().GetAsync(voucherId))!.Item!.Matches);
+            await AccountingParties().RemoveMatchAsync(match.RemovableMatchId!.Value);
+            await Assert.ThrowsAsync<A.Entities.AccountingDomainException>(() => AccountingParties().RemoveMatchAsync(match.RemovableMatchId!.Value));
+            var money = (await Payments().GetAsync(order))!;
+            Assert.Equal((150m, 20m), (money.Payments[0].Unmatched, money.Bills[0].Outstanding));
+
+            await AccountingVouchers().ReverseAsync(voucherId, Today, "test entry");
+            var reversed = (await AccountingVouchers().GetAsync(voucherId))!;
+            Assert.Equal(A.Enums.VoucherStatus.Reversed, reversed.Status);
+            var own = Assert.Single(reversed.Item!.Matches);
+            Assert.Null(own.RemovableMatchId);   // the match with its own reversal stays
+            using var db = Db();
+            var ownId = db.Set<A.Entities.Allocation>().Single(a => a.IsApplied && !a.IsDeleted).Id;
+            await Assert.ThrowsAsync<A.Entities.AccountingDomainException>(() => AccountingParties().RemoveMatchAsync(ownId));
+        }
+
         [Fact]
         public async Task Billed_upfront_deliveries_clear_goods_paid_for_and_need_no_invoice()
         {

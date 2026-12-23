@@ -82,7 +82,16 @@
             </div>
             @foreach (var m in it.Matches)
             {
-                <div class="small text-muted">Matched @m.Amount.ToString("N2") with <a asp-action="Details" asp-route-id="@m.VoucherId">@m.DocumentNo</a></div>
+                <div class="small text-muted d-flex align-items-center gap-2 mt-1">
+                    <span>Matched @m.Amount.ToString("N2") with <a asp-action="Details" asp-route-id="@m.VoucherId">@m.DocumentNo</a></span>
+                    @if (m.RemovableMatchId is int matchId && canPost)
+                    {
+                        <form asp-controller="Party" asp-action="RemoveMatch" method="post" onsubmit="return confirm('Remove this match? Both documents will be outstanding again.');">
+                            <input type="hidden" name="matchId" value="@matchId" /><input type="hidden" name="voucherId" value="@Model.Id" />
+                            <button class="btn btn-outline-danger btn-sm py-0"><i class="bi bi-x-lg"></i> Remove match</button>
+                        </form>
+                    }
+                </div>
             }
         }
         else if (Model.Allocations.Count > 0)

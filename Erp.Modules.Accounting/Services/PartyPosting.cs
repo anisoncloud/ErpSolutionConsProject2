@@ -129,7 +129,7 @@ namespace Erp.Modules.Accounting.Services
             var item = await _uow.OpenItems.GetByVoucherAsync(voucher.Id);
             if (item is { AllocatedAmount: > 0 })
                 throw new AccountingDomainException(
-                    $"{voucher.VoucherNo} has been matched against other documents ({item.AllocatedAmount:N2}). Remove the matches first, then reverse it.");
+                    $"{voucher.VoucherNo} has been matched against other documents ({item.AllocatedAmount:N2}). Remove the matches first (Remove match, beside each one on this page), then reverse it.");
         }
 
         /// <summary>The reversal's item cancels the original's: the two are matched against each other in full.</summary>
@@ -171,7 +171,14 @@ namespace Erp.Modules.Accounting.Services
             {
                 OpenItemId = item.Id, IsCharge = item.IsCharge, OriginalAmount = item.OriginalAmount,
                 OutstandingAmount = item.OutstandingAmount, DueDate = item.DueDate, Status = item.StatusAt(DateTime.Today),
-                Matches = touching.Select(a => ToDto(item.IsCharge ? a.CreditItemId ?? 0 : a.ChargeItemId, a.Amount, docs)).ToList()
+                Matches = touching.Select(a =>
+                {
+                    var match = ToDto(item.IsCharge ? a.CreditItemId ?? 0 : a.ChargeItemId, a.Amount, docs);
+                    // the match between a voucher and its reversal stays: it is what cancels the two
+                    var ownReversal = match.VoucherId is int other && (other == voucher.ReversedByVoucherId || other == voucher.ReversesVoucherId);
+                    match.RemovableMatchId = ownReversal ? null : a.Id;
+                    return match;
+                }).ToList()
             };
         }
 

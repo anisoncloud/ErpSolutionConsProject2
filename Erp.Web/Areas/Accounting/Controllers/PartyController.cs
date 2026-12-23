@@ -128,6 +128,19 @@ namespace Erp.Web.Areas.Accounting.Controllers
             return RedirectToAction(nameof(Statement), new { id = partyId });
         }
 
+        /// <summary>Undoes a match from the page of one of its two vouchers.</summary>
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = AccountingPermissions.VoucherPost)]
+        public async Task<IActionResult> RemoveMatch(int matchId, int voucherId)
+        {
+            try
+            {
+                await _parties.RemoveMatchAsync(matchId);
+                TempData["Success"] = "Match removed. Both documents have the amount outstanding again.";
+            }
+            catch (AccountingDomainException ex) { TempData["Error"] = ex.Message; }
+            return RedirectToAction("Details", "Voucher", new { id = voucherId });
+        }
+
         /// <summary>JSON for the voucher form's allocation picker.</summary>
         [HttpGet, Authorize(Policy = AccountingPermissions.VoucherView)]
         public async Task<IActionResult> Outstanding(int partyId) => Json(await _parties.GetOutstandingChargesAsync(partyId));
