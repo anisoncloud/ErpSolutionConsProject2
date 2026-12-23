@@ -90,6 +90,8 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public int Id { get; set; }
         public string Number { get; set; } = string.Empty;
         public int SupplierId { get; set; }
+        /// <summary>Today, or an earlier date for an order entered later.</summary>
+        public DateTime OrderDate { get; set; } = DateTime.Today;
         public DateTime ExpectedDate { get; set; } = DateTime.Today.AddDays(7);
         public int PaymentTermsDays { get; set; }
         public string? DeliveryAddress { get; set; }

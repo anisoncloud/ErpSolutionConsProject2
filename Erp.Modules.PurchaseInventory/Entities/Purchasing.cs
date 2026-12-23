@@ -272,7 +272,7 @@ namespace Erp.Modules.PurchaseInventory.Entities
         }
 
         public static PurchaseOrder Create(string number, int supplierId, DateTime expectedDate, int paymentTermsDays, string? deliveryAddress, string? notes,
-            DateTime today, string? by, int? requisitionId = null, int? rfqId = null, int? quotationId = null)
+            DateTime today, string? by, int? requisitionId = null, int? rfqId = null, int? quotationId = null, DateTime? orderDate = null)
         {
             if (string.IsNullOrWhiteSpace(number)) throw new PiDomainException("The order number is required.");
             var po = new PurchaseOrder
@@ -280,7 +280,7 @@ namespace Erp.Modules.PurchaseInventory.Entities
                 Number = number, OrderDate = today.Date, CreatedBy = by,
                 RequisitionId = requisitionId, RfqId = rfqId, QuotationId = quotationId
             };
-            po.SetHeader(supplierId, expectedDate, paymentTermsDays, deliveryAddress, notes, today, by, creating: true);
+            po.SetHeader(supplierId, expectedDate, paymentTermsDays, deliveryAddress, notes, today, by, creating: true, orderDate: orderDate);
             return po;
         }
 
@@ -289,15 +289,20 @@ namespace Erp.Modules.PurchaseInventory.Entities
             if (Status != PurchaseOrderStatus.Draft) throw new PiDomainException("Only a draft order can be changed.");
         }
 
-        public void SetHeader(int supplierId, DateTime expectedDate, int paymentTermsDays, string? deliveryAddress, string? notes, DateTime today, string? by, bool creating = false)
+        /// <summary>The order date may be in the past (an order entered later), never in the future. Null keeps the date it has.</summary>
+        public void SetHeader(int supplierId, DateTime expectedDate, int paymentTermsDays, string? deliveryAddress, string? notes, DateTime today, string? by,
+            bool creating = false, DateTime? orderDate = null)
         {
             if (!creating) RequireDraft();
             if (supplierId <= 0) throw new PiDomainException("Choose a supplier.");
-            if (expectedDate.Date < today.Date) throw new PiDomainException("The expected delivery date cannot be in the past.");
+            var ordered = (orderDate ?? OrderDate).Date;
+            if (ordered > today.Date) throw new PiDomainException("The order date cannot be in the future.");
+            if (expectedDate.Date < ordered) throw new PiDomainException("The expected delivery date cannot be before the order date.");
             if (paymentTermsDays is < 0 or > 365) throw new PiDomainException("Payment terms must be between 0 and 365 days.");
             if (deliveryAddress?.Length > 300) throw new PiDomainException("The delivery address can be up to 300 characters.");
             if (notes?.Length > 1000) throw new PiDomainException("The notes can be up to 1000 characters.");
             SupplierId = supplierId;
+            OrderDate = ordered;
             ExpectedDate = expectedDate.Date;
             PaymentTermsDays = paymentTermsDays;
             DeliveryAddress = string.IsNullOrWhiteSpace(deliveryAddress) ? null : deliveryAddress.Trim();

@@ -167,6 +167,20 @@ namespace Erp.Modules.PurchaseInventory.Tests
         }
 
         [Fact]
+        public void Order_date_can_be_earlier_but_not_in_the_future()
+        {
+            var past = Today.AddDays(-20);
+            Assert.Equal(Today, Draft().OrderDate);
+            var po = PurchaseOrder.Create("PO-1", 1, past.AddDays(3), 0, null, null, Today, null, orderDate: past);
+            Assert.Equal((past, past.AddDays(3)), (po.OrderDate, po.ExpectedDate));
+            Assert.Throws<PiDomainException>(() => po.SetHeader(1, Today.AddDays(5), 0, null, null, Today, null, orderDate: Today.AddDays(1)));
+            Assert.Throws<PiDomainException>(() => po.SetHeader(1, past.AddDays(-1), 0, null, null, Today, null));
+            Assert.Equal(past, po.OrderDate);
+            po.SetHeader(1, Today, 0, null, null, Today, null, orderDate: Today.AddDays(-1));
+            Assert.Equal(Today.AddDays(-1), po.OrderDate);
+        }
+
+        [Fact]
         public void Preparer_cannot_approve_but_another_person_can()
         {
             var po = Draft();

@@ -153,6 +153,34 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
 
     public class PurchasingServiceTests : ServiceTestBase
     {
+        [Fact]
+        public async Task An_order_can_be_entered_with_an_earlier_date_and_received_from_then_on()
+        {
+            var past = Today.AddDays(-15);
+            var id = await Purchasing().SaveOrderAsync(new OrderEditDto
+            {
+                SupplierId = SupplierId, OrderDate = past, ExpectedDate = past.AddDays(2),
+                Lines = { new OrderLineEditDto { ProductId = ProductId, Quantity = 10, UnitPrice = 5 } }
+            });
+            var edit = (await Purchasing().GetOrderForEditAsync(id))!;
+            Assert.Equal(past, edit.OrderDate);
+            edit.OrderDate = past.AddDays(1);
+            await Purchasing().SaveOrderAsync(edit);
+            Assert.Equal(past.AddDays(1), (await Purchasing().GetOrderAsync(id))!.OrderDate);
+            edit.OrderDate = Today.AddDays(1);
+            await Refused(() => Purchasing().SaveOrderAsync(edit), "future");
+
+            await Purchasing().SubmitOrderAsync(id);
+            await Purchasing(As("boss")).ApproveOrderAsync(id);
+            var receipt = await Receiving().NewForOrderAsync(id);
+            receipt.WarehouseId = WarehouseId;
+            foreach (var l in receipt.Lines) l.DeliveredQuantity = 10;
+            receipt.ReceiptDate = past;
+            await Refused(() => Receiving().SaveAsync(receipt), "before the order date");
+            receipt.ReceiptDate = past.AddDays(3);
+            Assert.True(await Receiving().SaveAsync(receipt) > 0);
+        }
+
         private async Task<int> SubmittedRequisitionAsync()
         {
             var id = await Purchasing(As("asker")).SaveRequisitionAsync(new RequisitionEditDto

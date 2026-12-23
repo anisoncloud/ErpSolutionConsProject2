@@ -300,7 +300,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             if (o is null) return null;
             return new OrderEditDto
             {
-                Id = o.Id, Number = o.Number, SupplierId = o.SupplierId, ExpectedDate = o.ExpectedDate, PaymentTermsDays = o.PaymentTermsDays,
+                Id = o.Id, Number = o.Number, SupplierId = o.SupplierId, OrderDate = o.OrderDate, ExpectedDate = o.ExpectedDate, PaymentTermsDays = o.PaymentTermsDays,
                 DeliveryAddress = o.DeliveryAddress, Notes = o.Notes, RejectionReason = o.RejectionReason, RequisitionId = o.RequisitionId,
                 ProjectId = o.ProjectId,
                 Lines = o.Lines.OrderBy(l => l.Id).Select(l => new OrderLineEditDto
@@ -331,7 +331,8 @@ namespace Erp.Modules.PurchaseInventory.Services
                         if (lines.Any(l => l.RequisitionLineId is not null))
                             throw new PiDomainException("Create orders from a requisition on the requisition screen.");
                         var number = await DocumentNumbers.NextAsync(_uow, "PO", "PO", today, by);
-                        po = PurchaseOrder.Create(number, dto.SupplierId, dto.ExpectedDate, dto.PaymentTermsDays, dto.DeliveryAddress, dto.Notes, today, by);
+                        po = PurchaseOrder.Create(number, dto.SupplierId, dto.ExpectedDate, dto.PaymentTermsDays, dto.DeliveryAddress, dto.Notes, today, by,
+                            orderDate: dto.OrderDate);
                         await _uow.PurchaseOrders.AddAsync(po);
                         po.SetLines(lines, by);
                     }
@@ -339,7 +340,7 @@ namespace Erp.Modules.PurchaseInventory.Services
                     {
                         po = await LoadOrderAsync(dto.Id);
                         var before = po.Lines.Where(l => l.RequisitionLineId != null).ToDictionary(l => l.RequisitionLineId!.Value, l => l.Quantity);
-                        po.SetHeader(dto.SupplierId, dto.ExpectedDate, dto.PaymentTermsDays, dto.DeliveryAddress, dto.Notes, today, by);
+                        po.SetHeader(dto.SupplierId, dto.ExpectedDate, dto.PaymentTermsDays, dto.DeliveryAddress, dto.Notes, today, by, orderDate: dto.OrderDate);
                         po.SetLines(lines, by);
                         var after = po.Lines.Where(l => l.RequisitionLineId != null).ToDictionary(l => l.RequisitionLineId!.Value, l => l.Quantity);
                         if (after.Keys.Any(k => !before.ContainsKey(k))) throw new PiDomainException("A line cannot be linked to a requisition after the order was created.");

@@ -17,6 +17,11 @@
         <select asp-for="SupplierId" class="form-select" asp-items="@(new SelectList(suppliers, "Id", "Label", Model.SupplierId))"><option value="0">-- choose --</option></select>
         <div class="form-text">A prospect becomes a supplier, and is added to Accounting, when this order is approved.</div>
     </div>
+    <div class="col-md-3">
+        <label asp-for="OrderDate" class="form-label">Order date</label>
+        <input asp-for="OrderDate" type="date" value="@Model.OrderDate.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" />
+        <div class="form-text">Today or an earlier date.</div>
+    </div>
     <div class="col-md-3"><label asp-for="ExpectedDate" class="form-label">Expected delivery</label><input asp-for="ExpectedDate" type="date" value="@Model.ExpectedDate.ToString("yyyy-MM-dd")" class="form-control" /></div>
     <div class="col-md-3"><label asp-for="PaymentTermsDays" class="form-label">Payment terms (days)</label><input asp-for="PaymentTermsDays" class="form-control" /></div>
     @if (projects.Count > 0 || Model.ProjectId != null)
