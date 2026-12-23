@@ -1,0 +1,68 @@
+@model Erp.Modules.Construction.DTOs.ProjectSpendingReport?
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Every purchase";
+    ViewData["ProjectRequired"] = true;
+    var from = (DateTime?)ViewBag.From;
+    var to = (DateTime?)ViewBag.To;
+    var sections = Model is null ? new() : new List<(string Heading, string Id, decimal Total, List<Erp.Modules.Construction.DTOs.MaterialPurchaseSummaryRow> Products)>
+    {
+        ("Materials bought", "materials", Model.Cost.MaterialsOrdered, Model.Materials.Where(m => m.IsStocked).ToList()),
+        ("Items bought, not stocked", "not-stocked", Model.Cost.NotStockedOrdered, Model.Materials.Where(m => !m.IsStocked).ToList())
+    };
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-cart"></i></span><div><h1 class="page-title">Every purchase</h1><p class="page-subtitle text-muted">
+    Every purchase behind the project's spending, product by product: what was ordered, from whom, at which rate, and how much has come.
+</p></div></div>
+<partial name="_Nav" />
+<partial name="_Filter" view-data="ViewData" />
+@if (ViewBag.ProjectId == null) { <div class="alert alert-light border">Choose a project.</div> }
+else if (Model is null) { <div class="alert alert-light border">Project not found.</div> }
+else
+{
+    <p class="d-print-none"><a asp-action="Spending" asp-route-projectId="@Model.Cost.ProjectId" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")"><i class="bi bi-arrow-left"></i> Back to project spending</a></p>
+    <h2 class="h5 mb-3">@Model.Cost.Code - @Model.Cost.Name
+        <small class="text-muted fw-normal">@(from is null && to is null ? "since the start" : $"{from?.ToString("dd MMM yyyy") ?? "start"} to {to?.ToString("dd MMM yyyy") ?? "today"}")</small>
+    </h2>
+    @foreach (var (heading, id, total, products) in sections)
+    {
+        <h3 class="h6 mt-4" id="@id">@heading</h3>
+        @if (products.Count == 0) { <p class="text-muted">None in this period.</p> }
+        else
+        {
+            <table class="table table-sm align-middle" style="max-width:80rem">
+                <thead><tr><th>Date</th><th>Document</th><th>Bought from</th><th class="text-end">Quantity</th><th class="text-end">Received so far</th><th class="text-end">Rate</th><th class="text-end">Amount</th></tr></thead>
+                @foreach (var m in products)
+                {
+                    <tbody>
+                        <tr class="table-light fw-semibold">
+                            <td colspan="3">@m.ProductCode - @m.ProductName</td>
+                            <td class="text-end">@m.Quantity.ToString("N2") @m.Unit</td>
+                            <td></td>
+                            <td class="text-end">@m.AverageRate.ToString("N2") <span class="text-muted small fw-normal">average</span></td>
+                            <td class="text-end">@m.Amount.ToString("N2")</td>
+                        </tr>
+                        @foreach (var l in Model.Purchases.Where(l => l.ProductId == m.ProductId))
+                        {
+                            var controller = l.Source switch { "Purchase order" => "Order", "Direct purchase" => "DirectPurchase", _ => "Receipt" };
+                            <tr>
+                                <td class="ps-4 text-nowrap">@l.Date.ToString("dd MMM yyyy")</td>
+                                <td class="text-nowrap"><a asp-area="PurchaseInventory" asp-controller="@controller" asp-action="Details" asp-route-id="@l.DocumentId">@l.Number</a> <span class="text-muted small">@l.Source</span></td>
+                                <td>@l.Seller</td>
+                                <td class="text-end">@l.Quantity.ToString("N2") @l.Unit</td>
+                                <td class="text-end">@((l.Received ?? l.Quantity).ToString("N2"))</td>
+                                <td class="text-end">@l.Rate.ToString("N2")</td>
+                                <td class="text-end">@l.Amount.ToString("N2")</td>
+                            </tr>
+                        }
+                    </tbody>
+                }
+                <tfoot><tr class="fw-bold"><td colspan="6">Total</td><td class="text-end">@total.ToString("N2")</td></tr></tfoot>
+            </table>
+        }
+    }
+    <p class="small text-muted">
+        A purchase order for the project counts in full on its order date once it is approved. Direct purchases, and goods received
+        into the site store on an order without a project, count at the quantity bought or received.
+    </p>
+}

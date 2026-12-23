@@ -80,10 +80,11 @@ All of them can be filtered by project and dates, and printed.
   page shows the same as "Cost so far".
 - **Project spending:** everything spent on one project, with materials counted in full when **ordered** (used, in the
   store or still to come): each product's total quantity and amount from the project's approved purchase orders and direct
-  purchases (click **every purchase** to see each one, and how much of an order is received), items not stocked, site expenses by head (labour payment, internet bill, ...), contractor
+  purchases (click **every purchase** to open a page with each one, and how much of an order is received),
+  items not stocked, site expenses by head (labour payment, internet bill, ...), contractor
   bills by contractor, and staff (net salary paid by month plus advances given), with the **total spent** against the
   budget. Staff count as paid: an advance when it is given and a salary net of its advance cut, so an advance is counted
-  once. Below it: each person's salary, advances, cuts, total paid and advance still due, and every staff payment (salary
+  once. Click **per person and every payment** for a page with each person's salary, advances, cuts, total paid and advance still due, and every staff payment (salary
   lines and advances) by date. The project's page shows it as "Total spent". A bill entered directly in Accounting is not included.
 - **Cost by month:** each kind of cost per month, with site expenses split by head.
 - **Material purchases:** per material, how much was bought (with trucks), for how much, and the average, lowest and

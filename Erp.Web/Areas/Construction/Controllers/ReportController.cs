@@ -33,9 +33,20 @@ namespace Erp.Web.Areas.Construction.Controllers
             return View(await _reports.ProjectCostsAsync(from, to));
         }
 
-        /// <summary>Everything spent on one project, materials counted when bought.</summary>
+        /// <summary>Everything spent on one project, materials counted in full when ordered.</summary>
         [HttpGet]
-        public async Task<IActionResult> Spending(int? projectId, DateTime? from, DateTime? to)
+        public Task<IActionResult> Spending(int? projectId, DateTime? from, DateTime? to) => SpendingView(projectId, from, to);
+
+        /// <summary>Every purchase behind the project's spending, by product.</summary>
+        [HttpGet]
+        public Task<IActionResult> SpendingPurchases(int? projectId, DateTime? from, DateTime? to) => SpendingView(projectId, from, to);
+
+        /// <summary>The project's staff: total per person, and every salary and advance paid.</summary>
+        [HttpGet]
+        public Task<IActionResult> SpendingStaff(int? projectId, DateTime? from, DateTime? to) => SpendingView(projectId, from, to);
+
+        /// <summary>The spending report, shown by the view named after the action.</summary>
+        private async Task<IActionResult> SpendingView(int? projectId, DateTime? from, DateTime? to)
         {
             await Filters(projectId, from, to);
             return View(projectId is int p ? await _reports.SpendingAsync(p, from, to) : null);

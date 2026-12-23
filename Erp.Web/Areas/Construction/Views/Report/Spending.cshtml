@@ -8,27 +8,10 @@
     var c = Model?.Cost;
     var stocked = Model?.Materials.Where(m => m.IsStocked).ToList() ?? new();
     var notStocked = Model?.Materials.Where(m => !m.IsStocked).ToList() ?? new();
-
-    // A product's total, then its purchases, shown by "every purchase".
-    async Task Product(Erp.Modules.Construction.DTOs.MaterialPurchaseSummaryRow m, string group)
-    {
-        <tr><td class="ps-4">@m.ProductCode - @m.ProductName</td><td class="text-end">@m.Quantity.ToString("N2") @m.Unit</td><td class="text-end">@m.Amount.ToString("N2")</td></tr>
-        @foreach (var l in Model!.Purchases.Where(l => l.ProductId == m.ProductId))
-        {
-            var controller = l.Source switch { "Purchase order" => "Order", "Direct purchase" => "DirectPurchase", _ => "Receipt" };
-            <tr class="collapse small text-muted @group">
-                <td class="ps-5">@l.Date.ToString("dd MMM yyyy") <a class="mx-1" asp-area="PurchaseInventory" asp-controller="@controller" asp-action="Details" asp-route-id="@l.DocumentId">@l.Number</a> @l.Seller
-                    @if (l.Received is decimal got) { <span>(received @got.ToString("N2") of @l.Quantity.ToString("N2"))</span> }</td>
-                <td class="text-end">@l.Quantity.ToString("N2") @l.Unit × @l.Rate.ToString("N2")</td>
-                <td class="text-end">@l.Amount.ToString("N2")</td>
-            </tr>
-        }
-        await Task.CompletedTask;
-    }
 }
 <div class="page-header"><span class="page-icon"><i class="bi bi-wallet2"></i></span><div><h1 class="page-title">Project spending</h1><p class="page-subtitle text-muted">
     Everything spent on a project: all materials bought (the whole ordered quantity, from suppliers and from shops),
-    items not stocked, site expenses by head, contractor bills, and staff salaries and advances with every payment. Posted entries only.
+    items not stocked, site expenses by head, contractor bills, and staff salaries and advances. Posted entries only.
 </p></div></div>
 <partial name="_Nav" />
 <partial name="_Filter" view-data="ViewData" />
@@ -46,17 +29,17 @@ else
 
                 <tbody>
                     <tr class="table-light fw-semibold"><td colspan="2">Materials bought
-                        @if (stocked.Count > 0) { <a class="small fw-normal ms-2 d-print-none" role="button" href="#" data-bs-toggle="collapse" data-bs-target=".buy-stocked" aria-expanded="false">every purchase</a> }</td>
+                        @if (stocked.Count > 0) { <a class="small fw-normal ms-2 d-print-none" asp-action="SpendingPurchases" asp-route-projectId="@c.ProjectId" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")">every purchase</a> }</td>
                         <td class="text-end">@c.MaterialsOrdered.ToString("N2")</td></tr>
-                    @foreach (var m in stocked) { await Product(m, "buy-stocked"); }
+                    @foreach (var m in stocked) { <tr><td class="ps-4">@m.ProductCode - @m.ProductName</td><td class="text-end">@m.Quantity.ToString("N2") @m.Unit</td><td class="text-end">@m.Amount.ToString("N2")</td></tr> }
                     @if (stocked.Count == 0) { <tr class="text-muted"><td class="ps-4" colspan="3">None.</td></tr> }
                 </tbody>
 
                 <tbody>
                     <tr class="table-light fw-semibold"><td colspan="2">Items bought, not stocked
-                        @if (notStocked.Count > 0) { <a class="small fw-normal ms-2 d-print-none" role="button" href="#" data-bs-toggle="collapse" data-bs-target=".buy-other" aria-expanded="false">every purchase</a> }</td>
+                        @if (notStocked.Count > 0) { <a class="small fw-normal ms-2 d-print-none" asp-action="SpendingPurchases" asp-route-projectId="@c.ProjectId" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")" asp-fragment="not-stocked">every purchase</a> }</td>
                         <td class="text-end">@c.NotStockedOrdered.ToString("N2")</td></tr>
-                    @foreach (var m in notStocked) { await Product(m, "buy-other"); }
+                    @foreach (var m in notStocked) { <tr><td class="ps-4">@m.ProductCode - @m.ProductName</td><td class="text-end">@m.Quantity.ToString("N2") @m.Unit</td><td class="text-end">@m.Amount.ToString("N2")</td></tr> }
                     @if (notStocked.Count == 0) { <tr class="text-muted"><td class="ps-4" colspan="3">None.</td></tr> }
                 </tbody>
 
@@ -76,7 +59,7 @@ else
 
                 <tbody>
                     <tr class="table-light fw-semibold"><td colspan="2">Staff: salaries and advances paid
-                        <a class="small fw-normal ms-2 d-print-none" href="#staff">every payment</a></td>
+                        <a class="small fw-normal ms-2 d-print-none" asp-action="SpendingStaff" asp-route-projectId="@c.ProjectId" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")">per person and every payment</a></td>
                         <td class="text-end">@c.StaffPaid.ToString("N2")</td></tr>
                     @foreach (var s in Model.Salaries) { <tr><td class="ps-4" colspan="2">Salary @s.Name <span class="text-muted small">(net paid)</span></td><td class="text-end">@s.Amount.ToString("N2")</td></tr> }
                     @if (c.AdvancesPaid != 0)
@@ -117,63 +100,4 @@ else
             </p>
         </div>
     </div>
-
-    <h3 class="h6 mt-4" id="staff">Staff: total per person</h3>
-    @if (Model.Staff.Count == 0) { <p class="text-muted">No salary or advance paid in this period.</p> }
-    else
-    {
-        <table class="table table-sm align-middle" style="max-width:80rem">
-            <thead><tr><th>Name</th><th>Designation</th><th class="text-end">Salary</th><th class="text-end">Advances paid</th><th class="text-end">Advance cut</th><th class="text-end">Other cut</th><th class="text-end">Net salary paid</th><th class="text-end">Total paid</th><th class="text-end">Advance still due</th></tr></thead>
-            <tbody>
-            @foreach (var p in Model.Staff)
-            {
-                <tr>
-                    <td>@p.Name @if (p.EmployeeId == null) { <span class="badge text-bg-light border d-print-none">not in HRM</span> }</td>
-                    <td>@p.Designation</td>
-                    <td class="text-end">@p.Salary.ToString("N2")</td>
-                    <td class="text-end">@(p.AdvancesPaid == 0 ? "" : p.AdvancesPaid.ToString("N2"))</td>
-                    <td class="text-end">@(p.AdvanceCut == 0 ? "" : p.AdvanceCut.ToString("N2"))</td>
-                    <td class="text-end">@(p.OtherCut == 0 ? "" : p.OtherCut.ToString("N2"))</td>
-                    <td class="text-end">@p.SalaryPaid.ToString("N2")</td>
-                    <td class="text-end fw-semibold">@p.TotalPaid.ToString("N2")</td>
-                    <td class="text-end @(p.AdvanceOwed > 0 ? "text-danger" : "")">@(p.AdvanceOwed == 0 ? "" : p.AdvanceOwed.ToString("N2"))</td>
-                </tr>
-            }
-            </tbody>
-            <tfoot><tr class="fw-semibold">
-                <td colspan="2">Total</td>
-                <td class="text-end">@Model.Staff.Sum(p => p.Salary).ToString("N2")</td>
-                <td class="text-end">@Model.Staff.Sum(p => p.AdvancesPaid).ToString("N2")</td>
-                <td class="text-end">@Model.Staff.Sum(p => p.AdvanceCut).ToString("N2")</td>
-                <td class="text-end">@Model.Staff.Sum(p => p.OtherCut).ToString("N2")</td>
-                <td class="text-end">@Model.Staff.Sum(p => p.SalaryPaid).ToString("N2")</td>
-                <td class="text-end">@Model.Staff.Sum(p => p.TotalPaid).ToString("N2")</td>
-                <td class="text-end">@Model.Staff.Sum(p => p.AdvanceOwed).ToString("N2")</td>
-            </tr></tfoot>
-        </table>
-        <p class="small text-muted">"Advance still due" is what the person owes now, on every project, whatever the period.</p>
-
-        <h3 class="h6 mt-4">Staff: every payment</h3>
-        <table class="table table-sm align-middle" style="max-width:80rem">
-            <thead><tr><th>Date</th><th>Document</th><th>For</th><th>Name</th><th>Designation</th><th class="text-end">Salary</th><th class="text-end">Advance cut</th><th class="text-end">Other cut</th><th class="text-end">Paid</th><th>Remarks</th></tr></thead>
-            <tbody>
-            @foreach (var p in Model.StaffPayments)
-            {
-                <tr>
-                    <td class="text-nowrap">@p.Date.ToString("dd MMM yyyy")</td>
-                    <td class="text-nowrap"><a asp-controller="@(p.IsAdvance ? "StaffAdvance" : "SalarySheet")" asp-action="Details" asp-route-id="@p.DocumentId">@p.Number</a></td>
-                    <td>@(p.IsAdvance ? "Advance" : "Salary " + p.Period)</td>
-                    <td>@p.Name</td>
-                    <td>@p.Designation</td>
-                    <td class="text-end">@(p.IsAdvance ? "" : p.Salary.ToString("N2"))</td>
-                    <td class="text-end">@(p.AdvanceCut == 0 ? "" : p.AdvanceCut.ToString("N2"))</td>
-                    <td class="text-end">@(p.OtherCut == 0 ? "" : p.OtherCut.ToString("N2"))</td>
-                    <td class="text-end fw-semibold">@p.Paid.ToString("N2")</td>
-                    <td class="small">@p.Note</td>
-                </tr>
-            }
-            </tbody>
-            <tfoot><tr class="fw-semibold"><td colspan="8">Total paid to staff</td><td class="text-end">@Model.StaffPayments.Sum(p => p.Paid).ToString("N2")</td><td></td></tr></tfoot>
-        </table>
-    }
 }
