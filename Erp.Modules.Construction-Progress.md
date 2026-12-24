@@ -73,6 +73,13 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 
 ## Change log (newest first)
 
+### 2026-12-24 (site expense: copy to new expense)
+- At the user's request, to correct a posted expense without typing it all again: **Copy to new expense** on posted, reversed and
+  cancelled expenses (needs `ExpenseManage`) opens the new expense form with the same date, project, account, notes and lines.
+  Nothing is saved until the user saves. If the copied expense is still posted, the form warns that both would count.
+- `ISiteExpenseService.GetCopyAsync`, `SiteExpenseController.Copy`; user guide updated. The old expense is not changed.
+- Tests: 1 new in `SiteExpenseServiceTests`. No migration. Not tried in a browser. Commit `bb284e9`.
+
 ### 2026-12-24 (contractor bills: details on a page of their own)
 - At the user's request, a new page `Report/SpendingContractors`: agreed, billed, paid and owed now per contractor and work order, then
   every bill and every payment with links to the documents. Opened by "details" beside Contractor bills in Project spending, and by the
