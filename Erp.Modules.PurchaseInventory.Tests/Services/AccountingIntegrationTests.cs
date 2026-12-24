@@ -730,6 +730,27 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
             await Refused(() => Payments().BillUpfrontAsync(new UpfrontBillEditDto { OrderId = next, BillNo = "ALL-4", BillDate = Today }), "already received");
         }
 
+        [Fact]
+        public async Task A_payment_still_a_draft_in_Accounting_is_cancelled_after_its_draft_is_deleted()
+        {
+            await Posting().SaveSettingsAsync(Settings());
+            var order = await ApprovedOrderAsync();
+            var payment = await PaidAsync(order, 50);
+            await Refused(() => Payments().CancelPaymentAsync(payment, "order cancelled"), "Delete the draft");
+
+            var uow = Uow();
+            var user = new Accountant();
+            var vouchers = new A.Services.VoucherService(uow, user, new A.Services.AuditService(uow, user), new A.Services.BangladeshTaxPolicy(), new NoEvents());
+            var draft = await vouchers.GetAsync(Vouchers().Single(v => v.Status == A.Enums.VoucherStatus.Draft).Id);
+            Assert.False(draft!.IsEditable);   // kept equal to the payment
+            Assert.True(draft.IsDeletable);    // but the page offers Delete draft
+            Assert.NotNull(draft.SourceModule);
+            await vouchers.DeleteDraftAsync(draft.Id);
+
+            await Payments().CancelPaymentAsync(payment, "order cancelled");
+            await Purchasing().CancelOrderAsync(order, "not needed");
+        }
+
         private class Accountant : A.Services.IAccountingUserContext
         {
             public Guid? UserId => Guid.Empty;

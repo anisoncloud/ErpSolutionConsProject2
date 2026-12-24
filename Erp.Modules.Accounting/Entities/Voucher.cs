@@ -56,6 +56,9 @@ namespace Erp.Modules.Accounting.Entities
 
         public bool IsEditable => Status is VoucherStatus.Draft or VoucherStatus.Rejected;
 
+        /// <summary>A draft can be deleted even when it is locked to another module's document and so cannot be edited.</summary>
+        public bool IsDeletable => Status == VoucherStatus.Draft;
+
         public static Voucher Create(int? companyId, VoucherType type, DateTime date, string? reference, string? narration,
             string currencyCode, decimal exchangeRate, IEnumerable<VoucherLineInput> lines, string? createdBy)
         {
@@ -170,7 +173,7 @@ namespace Erp.Modules.Accounting.Entities
         /// <summary>Only drafts may be deleted (soft delete). Everything else is corrected by reversal.</summary>
         public void EnsureCanDelete()
         {
-            if (Status != VoucherStatus.Draft)
+            if (!IsDeletable)
                 throw new AccountingDomainException("Only draft vouchers can be deleted. Posted vouchers are corrected by reversal.");
         }
 

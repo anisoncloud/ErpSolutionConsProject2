@@ -66,6 +66,9 @@ namespace Erp.Modules.Accounting.DTOs
         public string? VoucherNo { get; set; }
         public VoucherStatus Status { get; set; }
         public bool IsEditable { get; set; }
+        public bool IsDeletable { get; set; }
+        /// <summary>The module that made the voucher; null when it was entered in Accounting.</summary>
+        public string? SourceModule { get; set; }
         public string? CreatedBy { get; set; }
         public DateTime CreatedAt { get; set; }
         public decimal TotalDebit { get; set; }

@@ -10,7 +10,11 @@
     var canReverse = await Can(Erp.Modules.Accounting.Security.AccountingPermissions.VoucherReverse);
     var canSubmit = await Can(Erp.Modules.Accounting.Security.AccountingPermissions.VoucherCreate)
         || await Can(Erp.Modules.Accounting.Security.AccountingPermissions.VoucherEdit);
-    var canEdit = Model.IsEditable && (await Auth.AuthorizeAsync(User, Erp.Modules.Accounting.Security.AccountingPermissions.VoucherEdit)).Succeeded;
+    var mayEdit = await Can(Erp.Modules.Accounting.Security.AccountingPermissions.VoucherEdit);
+    var canEdit = Model.IsEditable && mayEdit;
+    var canDelete = Model.IsDeletable && mayEdit; // also a draft made by another module, which cannot be edited here
+    var deleteQuestion = Model.SourceModule == null ? "Delete this draft?"
+        : "Delete this draft? The entry it came from is not cancelled: afterwards cancel it there, or send it again.";
 }
 
 <div class="doc-header">
@@ -24,12 +28,12 @@
         @if (canEdit)
         {
             <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a>
-            @if (Model.Status == VoucherStatus.Draft)
-            {
-                <form asp-action="Delete" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Delete this draft?');">
-                    <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Delete draft</button>
-                </form>
-            }
+        }
+        @if (canDelete)
+        {
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('@deleteQuestion');">
+                <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i> Delete draft</button>
+            </form>
         }
         @if (Model.Status == VoucherStatus.Draft && canSubmit)
         {
