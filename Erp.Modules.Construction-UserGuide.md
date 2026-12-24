@@ -76,15 +76,17 @@ advance owed, the advance cut, other cuts, the net paid and the **advance still 
 All of them can be filtered by project and dates, and printed.
 
 - **Project cost:** every project's materials used, items bought that are not stocked, site expenses, contractor bills and
-  salaries, the total against the budget, what is still in the store and what is owed to contractors. The project's own
+  salaries, the total against the budget, what is still in the store and what is owed to contractors. Click a
+  project's contractor amount to see its bills. The project's own
   page shows the same as "Cost so far".
 - **Project spending:** everything spent on one project, with materials counted in full when **ordered** (used, in the
   store or still to come): each product's total quantity and amount from the project's approved purchase orders and direct
   purchases (click **every purchase** to open a page with each one, and how much of an order is received),
   items not stocked, site expenses by head (labour payment, internet bill, ...), contractor
-  bills by contractor, and staff (net salary paid by month plus advances given), with the **total spent** against the
+  bills by contractor (click **details** for a page with each work order's agreed, billed, paid and owed amounts, and every
+  bill and payment), and **Staff: Paid** (one total: net salaries plus advances given), with the **total spent** against the
   budget. Staff count as paid: an advance when it is given and a salary net of its advance cut, so an advance is counted
-  once. Click **per person and every payment** for a page with each person's salary, advances, cuts, total paid and advance still due, and every staff payment (salary
+  once. Click **details** beside it for a page with each person's salary, advances, cuts, total paid and advance still due, and every staff payment (salary
   lines and advances) by date. The project's page shows it as "Total spent". A bill entered directly in Accounting is not included.
 - **Cost by month:** each kind of cost per month, with site expenses split by head.
 - **Material purchases:** per material, how much was bought (with trucks), for how much, and the average, lowest and

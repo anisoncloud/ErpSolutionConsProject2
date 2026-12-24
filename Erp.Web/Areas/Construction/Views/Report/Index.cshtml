@@ -3,6 +3,8 @@
     Layout = "_Layout";
     ViewData["Title"] = "Project cost";
     ViewData["WithProject"] = false;
+    var from = (DateTime?)ViewBag.From;
+    var to = (DateTime?)ViewBag.To;
 }
 <div class="page-header"><span class="page-icon"><i class="bi bi-graph-up"></i></span><div><h1 class="page-title">Construction reports</h1><p class="page-subtitle text-muted">
     Cost = materials used (issued at average cost) + items bought that are not stocked + site expenses + contractor bills + salaries, posted only.
@@ -20,7 +22,7 @@
             <td class="text-end">@c.MaterialConsumed.ToString("N0")</td>
             <td class="text-end">@c.NotStocked.ToString("N0")</td>
             <td class="text-end">@c.SiteExpenses.ToString("N0")</td>
-            <td class="text-end">@c.ContractorBills.ToString("N0")</td>
+            <td class="text-end"><a asp-action="SpendingContractors" asp-route-projectId="@c.ProjectId" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")" title="Every contractor bill">@c.ContractorBills.ToString("N0")</a></td>
             <td class="text-end">@c.Salaries.ToString("N0")</td>
             <td class="text-end fw-semibold">@c.Total.ToString("N0")</td>
             <td class="text-end">@(c.Budget == 0 ? "" : c.Budget.ToString("N0"))</td>

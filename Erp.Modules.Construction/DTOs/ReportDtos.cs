@@ -113,12 +113,48 @@ namespace Erp.Modules.Construction.DTOs
         /// <summary>Every purchase behind <see cref="Materials"/>: order lines at the ordered quantity, direct purchases, other receipts.</summary>
         public List<MaterialPurchaseLine> Purchases { get; set; } = new();
         public List<CostLine> ContractorBills { get; set; } = new();
+        /// <summary>Each work order with a bill or payment in the period, or something still owed.</summary>
+        public List<ContractorWorkSummary> ContractorWork { get; set; } = new();
+        /// <summary>Every bill and payment of the period, by date.</summary>
+        public List<ContractorEntryLine> ContractorEntries { get; set; } = new();
         /// <summary>Net salary paid per month (the month the salary is for).</summary>
         public List<CostLine> Salaries { get; set; } = new();
         /// <summary>Every salary line and every advance, by date.</summary>
         public List<StaffPaymentLine> StaffPayments { get; set; } = new();
         /// <summary>Each person's salary, advances, cuts and total paid on the project.</summary>
         public List<StaffPersonSummary> Staff { get; set; } = new();
+    }
+
+    /// <summary>One posted contractor bill or payment.</summary>
+    public class ContractorEntryLine
+    {
+        public DateTime Date { get; set; }
+        /// <summary>A bill is a project cost; a payment only settles it.</summary>
+        public bool IsBill { get; set; }
+        public int DocumentId { get; set; }
+        public string Number { get; set; } = string.Empty;
+        public string Contractor { get; set; } = string.Empty;
+        public int WorkOrderId { get; set; }
+        public string WorkOrderNumber { get; set; } = string.Empty;
+        public string Work { get; set; } = string.Empty;
+        public string? Reference { get; set; }
+        public string? Note { get; set; }
+        public decimal Amount { get; set; }
+    }
+
+    public class ContractorWorkSummary
+    {
+        public int ContractorId { get; set; }
+        public string Contractor { get; set; } = string.Empty;
+        public int WorkOrderId { get; set; }
+        public string WorkOrderNumber { get; set; } = string.Empty;
+        public string Work { get; set; } = string.Empty;
+        /// <summary>Zero when the work is paid as billed.</summary>
+        public decimal Agreed { get; set; }
+        public decimal Billed { get; set; }
+        public decimal Paid { get; set; }
+        /// <summary>Billed less paid as of now, whatever the period; negative when paid in advance.</summary>
+        public decimal Owed { get; set; }
     }
 
     /// <summary>One payment to a staff member: a line of a posted salary sheet, or a posted advance.</summary>

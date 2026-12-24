@@ -45,6 +45,10 @@ namespace Erp.Web.Areas.Construction.Controllers
         [HttpGet]
         public Task<IActionResult> SpendingStaff(int? projectId, DateTime? from, DateTime? to) => SpendingView(projectId, from, to);
 
+        /// <summary>The project's contractors: total per work order, and every bill and payment.</summary>
+        [HttpGet]
+        public Task<IActionResult> SpendingContractors(int? projectId, DateTime? from, DateTime? to) => SpendingView(projectId, from, to);
+
         /// <summary>The spending report, shown by the view named after the action.</summary>
         private async Task<IActionResult> SpendingView(int? projectId, DateTime? from, DateTime? to)
         {

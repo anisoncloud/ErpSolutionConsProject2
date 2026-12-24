@@ -181,15 +181,26 @@ namespace Erp.Modules.Construction.Services
 
             // Same filters as CostsAsync, so the sections add up to its totals.
             var workOrders = await _uow.ContractorWorkOrders.Query().AsNoTracking().Where(w => !w.IsDeleted && w.ProjectId == projectId)
-                .ToDictionaryAsync(w => w.Id, w => w.ContractorId);
+                .ToDictionaryAsync(w => w.Id);
             var woIds = workOrders.Keys.ToList();
-            var bills = await _uow.ContractorTransactions.Query().AsNoTracking()
-                .Where(t => !t.IsDeleted && t.Status == ContractorTransactionStatus.Posted && t.Kind == ContractorTransactionKind.Bill
-                            && woIds.Contains(t.WorkOrderId) && t.TransactionDate >= start && t.TransactionDate <= end)
-                .Select(t => new { t.WorkOrderId, t.Amount }).ToListAsync();
-            var contractorIds = workOrders.Values.Distinct().ToList();
+            var contractorEntries = await _uow.ContractorTransactions.Query().AsNoTracking()
+                .Where(t => !t.IsDeleted && t.Status == ContractorTransactionStatus.Posted && woIds.Contains(t.WorkOrderId))
+                .OrderBy(t => t.TransactionDate).ThenBy(t => t.Id).ToListAsync();
+            var inPeriod = contractorEntries.Where(t => t.TransactionDate >= start && t.TransactionDate <= end).ToList();
+            var bills = inPeriod.Where(t => t.Kind == ContractorTransactionKind.Bill).ToList();
+            var contractorIds = workOrders.Values.Select(w => w.ContractorId).Distinct().ToList();
             var contractors = await _uow.Contractors.Query().AsNoTracking().Where(c => contractorIds.Contains(c.Id))
                 .ToDictionaryAsync(c => c.Id, c => c.Code + " - " + c.Name);
+            string ContractorOf(ContractorWorkOrder w) => contractors.GetValueOrDefault(w.ContractorId) ?? "?";
+            static decimal Sum(IEnumerable<ContractorTransaction> entries, ContractorTransactionKind kind) => entries.Where(t => t.Kind == kind).Sum(t => t.Amount);
+            var work = workOrders.Values.Select(w => new ContractorWorkSummary
+            {
+                ContractorId = w.ContractorId, Contractor = ContractorOf(w), WorkOrderId = w.Id, WorkOrderNumber = w.Number, Work = w.Description, Agreed = w.AgreedAmount,
+                Billed = Sum(inPeriod.Where(t => t.WorkOrderId == w.Id), ContractorTransactionKind.Bill),
+                Paid = Sum(inPeriod.Where(t => t.WorkOrderId == w.Id), ContractorTransactionKind.Payment),
+                Owed = Sum(contractorEntries.Where(t => t.WorkOrderId == w.Id), ContractorTransactionKind.Bill)
+                       - Sum(contractorEntries.Where(t => t.WorkOrderId == w.Id), ContractorTransactionKind.Payment)
+            }).Where(w => w.Billed != 0 || w.Paid != 0 || w.Owed != 0).OrderBy(w => w.Contractor).ThenBy(w => w.WorkOrderNumber).ToList();
 
             var sheets = await _uow.SalarySheets.Query().AsNoTracking().Include(s => s.Lines)
                 .Where(s => !s.IsDeleted && s.Status == SalarySheetStatus.Posted && s.ProjectId == projectId).ToListAsync();
@@ -225,9 +236,16 @@ namespace Erp.Modules.Construction.Services
                 Cost = cost,
                 Materials = Summarise(purchases),
                 Purchases = purchases,
-                ContractorBills = bills.GroupBy(b => workOrders[b.WorkOrderId])
+                ContractorBills = bills.GroupBy(b => workOrders[b.WorkOrderId].ContractorId)
                     .Select(g => new CostLine { Name = contractors.GetValueOrDefault(g.Key) ?? "?", Amount = g.Sum(b => b.Amount) })
                     .OrderByDescending(c => c.Amount).ToList(),
+                ContractorWork = work,
+                ContractorEntries = inPeriod.Select(t => new ContractorEntryLine
+                {
+                    Date = t.TransactionDate, IsBill = t.Kind == ContractorTransactionKind.Bill, DocumentId = t.Id, Number = t.Number,
+                    Contractor = ContractorOf(workOrders[t.WorkOrderId]), WorkOrderId = t.WorkOrderId, WorkOrderNumber = workOrders[t.WorkOrderId].Number,
+                    Work = workOrders[t.WorkOrderId].Description, Reference = t.Reference, Note = t.Notes, Amount = t.Amount
+                }).ToList(),
                 Salaries = sheets.GroupBy(s => new DateTime(s.Year, s.Month, 1)).OrderBy(g => g.Key)
                     .Select(g => new CostLine { Name = g.Key.ToString("MMMM yyyy"), Amount = g.Sum(s => s.Net) }).ToList(),
                 StaffPayments = payments,

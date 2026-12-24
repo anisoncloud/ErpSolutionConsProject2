@@ -1,5 +1,5 @@
 @{ var current = ViewContext.RouteData.Values["action"]?.ToString();
-   if (current is "SpendingPurchases" or "SpendingStaff") { current = "Spending"; } }
+   if (current is "SpendingPurchases" or "SpendingStaff" or "SpendingContractors") { current = "Spending"; } }
 <ul class="nav nav-tabs mb-3 d-print-none">
     @foreach (var (action, text) in new[] { ("Index", "Project cost"), ("Spending", "Project spending"),("Monthly", "Cost by month"), ("Purchases", "Material purchases"), ("Consumption", "Material used"), ("Balance", "Site store balance") })
     {

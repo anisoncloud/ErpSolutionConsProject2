@@ -1,0 +1,80 @@
+@model Erp.Modules.Construction.DTOs.ProjectSpendingReport?
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Contractor bills";
+    ViewData["ProjectRequired"] = true;
+    var from = (DateTime?)ViewBag.From;
+    var to = (DateTime?)ViewBag.To;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-person-gear"></i></span><div><h1 class="page-title">Contractor bills</h1><p class="page-subtitle text-muted">
+    What contractors billed on a project: the total per work order, every bill, and every payment. Posted entries only.
+</p></div></div>
+<partial name="_Nav" />
+<partial name="_Filter" view-data="ViewData" />
+@if (ViewBag.ProjectId == null) { <div class="alert alert-light border">Choose a project.</div> }
+else if (Model is null) { <div class="alert alert-light border">Project not found.</div> }
+else
+{
+    <p class="d-print-none"><a asp-action="Spending" asp-route-projectId="@Model.Cost.ProjectId" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")"><i class="bi bi-arrow-left"></i> Back to project spending</a></p>
+    <h2 class="h5 mb-3">@Model.Cost.Code - @Model.Cost.Name
+        <small class="text-muted fw-normal">@(from is null && to is null ? "since the start" : $"{from?.ToString("dd MMM yyyy") ?? "start"} to {to?.ToString("dd MMM yyyy") ?? "today"}")</small>
+    </h2>
+    <h3 class="h6 mt-4">Total per contractor and work order</h3>
+    @if (Model.ContractorWork.Count == 0) { <p class="text-muted">No contractor bill or payment.</p> }
+    else
+    {
+        <table class="table table-sm align-middle" style="max-width:80rem">
+            <thead><tr><th>Contractor</th><th>Work order</th><th>Work</th><th class="text-end">Agreed</th><th class="text-end">Billed</th><th class="text-end">Paid</th><th class="text-end">Owed now</th></tr></thead>
+            <tbody>
+            @foreach (var w in Model.ContractorWork)
+            {
+                <tr>
+                    <td><a asp-controller="Contractor" asp-action="Details" asp-route-id="@w.ContractorId">@w.Contractor</a></td>
+                    <td class="text-nowrap"><a asp-controller="WorkOrder" asp-action="Details" asp-route-id="@w.WorkOrderId">@w.WorkOrderNumber</a></td>
+                    <td>@w.Work</td>
+                    <td class="text-end">@(w.Agreed == 0 ? "" : w.Agreed.ToString("N2"))</td>
+                    <td class="text-end fw-semibold">@w.Billed.ToString("N2")</td>
+                    <td class="text-end">@w.Paid.ToString("N2")</td>
+                    <td class="text-end">@w.Owed.ToString("N2")</td>
+                </tr>
+            }
+            </tbody>
+            <tfoot><tr class="fw-semibold">
+                <td colspan="4">Total</td>
+                <td class="text-end">@Model.ContractorWork.Sum(w => w.Billed).ToString("N2")</td>
+                <td class="text-end">@Model.ContractorWork.Sum(w => w.Paid).ToString("N2")</td>
+                <td class="text-end">@Model.ContractorWork.Sum(w => w.Owed).ToString("N2")</td>
+            </tr></tfoot>
+        </table>
+        <p class="small text-muted">"Owed now" is all bills less all payments, whatever the period. Below zero means paid in advance. Only bills count as project cost.</p>
+
+        @foreach (var bills in new[] { true, false })
+        {
+            var entries = Model.ContractorEntries.Where(e => e.IsBill == bills).ToList();
+            <h3 class="h6 mt-4">@(bills ? "Every bill" : "Every payment")</h3>
+            if (entries.Count == 0) { <p class="text-muted">None in this period.</p> }
+            else
+            {
+                <table class="table table-sm align-middle" style="max-width:80rem">
+                    <thead><tr><th>Date</th><th>Document</th><th>Contractor</th><th>Work order</th><th>Work</th><th>Reference</th><th>Notes</th><th class="text-end">Amount</th></tr></thead>
+                    <tbody>
+                    @foreach (var e in entries)
+                    {
+                        <tr>
+                            <td class="text-nowrap">@e.Date.ToString("dd MMM yyyy")</td>
+                            <td class="text-nowrap"><a asp-controller="ContractorEntry" asp-action="Details" asp-route-id="@e.DocumentId">@e.Number</a></td>
+                            <td>@e.Contractor</td>
+                            <td class="text-nowrap"><a asp-controller="WorkOrder" asp-action="Details" asp-route-id="@e.WorkOrderId">@e.WorkOrderNumber</a></td>
+                            <td>@e.Work</td>
+                            <td>@e.Reference</td>
+                            <td class="small">@e.Note</td>
+                            <td class="text-end fw-semibold">@e.Amount.ToString("N2")</td>
+                        </tr>
+                    }
+                    </tbody>
+                    <tfoot><tr class="fw-semibold"><td colspan="7">@(bills ? "Total billed" : "Total paid")</td><td class="text-end">@entries.Sum(e => e.Amount).ToString("N2")</td></tr></tfoot>
+                </table>
+            }
+        }
+    }
+}

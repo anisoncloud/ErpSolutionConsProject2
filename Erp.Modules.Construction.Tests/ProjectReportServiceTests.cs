@@ -132,6 +132,24 @@ namespace Erp.Modules.Construction.Tests
         }
 
         [Fact]
+        public async Task Spending_lists_each_contractor_bill_and_payment_and_totals_them_per_work_order()
+        {
+            await PostedCostsAsync();
+            var report = (await Reports().SpendingAsync(_p1, null, null))!;
+            var work = Assert.Single(report.ContractorWork);
+            Assert.EndsWith("Karim", work.Contractor);
+            Assert.Equal(("Rod binding", 200_000m, 100_000m, 70_000m, 30_000m), (work.Work, work.Agreed, work.Billed, work.Paid, work.Owed));
+            Assert.Equal(report.Cost.ContractorBills, report.ContractorEntries.Where(e => e.IsBill).Sum(e => e.Amount));
+            var payment = Assert.Single(report.ContractorEntries, e => !e.IsBill);
+            Assert.Equal((70_000m, work.WorkOrderNumber), (payment.Amount, payment.WorkOrderNumber));
+
+            // Before the entries: nothing billed or paid in the period, but what is owed now still shows.
+            var earlier = (await Reports().SpendingAsync(_p1, null, ThisMonth.AddDays(-1)))!;
+            Assert.Empty(earlier.ContractorEntries);
+            Assert.Equal((0m, 0m, 30_000m), (earlier.ContractorWork[0].Billed, earlier.ContractorWork[0].Paid, earlier.ContractorWork[0].Owed));
+        }
+
+        [Fact]
         public async Task Spending_counts_an_order_in_full_when_ordered_whatever_is_received_or_paid()
         {
             var before = (await Reports().SpendingAsync(_p1, null, null))!.Cost;
