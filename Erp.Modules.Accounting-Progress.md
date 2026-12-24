@@ -43,6 +43,15 @@ The prompt assumes Clean Architecture layers per module and CQRS/MediatR. The so
 
 ## Change log (newest first)
 
+### 2026-12-24 (delete a draft made by another module)
+- Problem: a draft locked to its source (order payments from Purchase & Inventory; Sales invoices, credit notes and receipts) had no
+  button to remove it. **Delete draft** was shown only on editable vouchers, though the service allowed it and messages ask for it.
+- `Voucher.IsDeletable` (any draft), `VoucherDetailDto.IsDeletable` / `SourceModule`; the voucher page shows **Delete draft** on every
+  draft to users with `Voucher.Edit`. For a voucher from another module the question says that the entry there is not cancelled.
+- Known gap: a locked voucher that was **rejected** can be neither edited, submitted again nor deleted.
+- Tests: 1 new in Purchase & Inventory's `AccountingIntegrationTests` (draft deleted, then payment and order cancelled). No migration.
+  Not tried in a browser. Commit `8efd689`.
+
 ### 2026-12-24 (voucher numbers: never give one that is already used)
 - Problem: reversing a posted payment failed with a duplicate key on `IX_Voucher_CompanyId_VoucherType_VoucherNo`. The counter
   belongs to the fiscal year but the number is written with the year's name, so two years with one name, or a counter that fell

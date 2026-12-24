@@ -73,6 +73,19 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 
 ## Change log (newest first)
 
+### 2026-12-24 (contractor bills: details on a page of their own)
+- At the user's request, a new page `Report/SpendingContractors`: agreed, billed, paid and owed now per contractor and work order, then
+  every bill and every payment with links to the documents. Opened by "details" beside Contractor bills in Project spending, and by the
+  Contractors amount in the Project cost table, for the same project and dates. The total per contractor stays on Project spending.
+- `ProjectSpendingReport.ContractorWork` / `ContractorEntries`, filled by `SpendingAsync`; user guide updated.
+- Tests: 1 new in `ProjectReportServiceTests`. No migration. Not tried in a browser. Commit `5dc305b`.
+
+### 2026-12-24 (project spending: one line for staff)
+- At the user's request the staff section of Project spending is now one line, "Staff: Paid", with the total paid (net salaries plus
+  advances, `StaffPaid`, so "Total spent" is unchanged). The salary-by-month and advances rows are gone from the report; "details"
+  opens `Report/SpendingStaff` (total per person and every payment) for the same project and dates.
+- View only (`Views/Report/Spending.cshtml`): no service change, no migration. Not tried in a browser. Commit `5dc305b`.
+
 ### 2026-12-23 (project spending: purchases and staff on pages of their own)
 - At the user's request, "every purchase" no longer opens inside Project spending, and "Staff: total per person" and "Staff: every
   payment" are no longer at the bottom of it. New pages `Report/SpendingPurchases` (by product, each purchase with received so
