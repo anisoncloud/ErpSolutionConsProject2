@@ -11,6 +11,14 @@
 <div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1><p class="page-subtitle text-muted">
     One expense can hold several payments of the same day: e.g. labour payment, tips and tea. Materials kept in stock are bought with a direct purchase instead.
 </p></div></div>
+@if (ViewBag.CopyOf is SiteExpenseDetailsDto source)
+{
+    var stillPosted = source.Status == Erp.Modules.Construction.Enums.SiteExpenseStatus.Posted;
+    <div class="alert alert-@(stillPosted ? "warning" : "info") py-2" style="max-width:72rem">
+        Copied from <a asp-action="Details" asp-route-id="@source.Id">@source.Number</a>. Change what is needed, then save. Nothing is saved yet.
+        @if (stillPosted) { <strong>@source.Number is still posted: if this one replaces it, reverse it too, or both will count.</strong> }
+    </div>
+}
 <form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:72rem" id="expForm">
     <div asp-validation-summary="All" class="text-danger"></div>
     <input type="hidden" name="Number" value="@Model.Number" />

@@ -45,6 +45,18 @@ namespace Erp.Web.Areas.Construction.Controllers
             return View("Form", dto);
         }
 
+        /// <summary>The new expense form filled in from another expense; nothing is saved until the user saves it.</summary>
+        [HttpGet, Authorize(Policy = ConstructionPermissions.ExpenseManage)]
+        public async Task<IActionResult> Copy(int id)
+        {
+            var source = await _expenses.GetAsync(id);
+            var dto = await _expenses.GetCopyAsync(id);
+            if (source is null || dto is null) return NotFound();
+            await FillForm(dto);
+            ViewBag.CopyOf = source;
+            return View("Form", dto);
+        }
+
         [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = ConstructionPermissions.ExpenseManage)]
         public Task<IActionResult> Create(SiteExpenseEditDto dto, bool post = false) { dto.Id = 0; return Save(dto, post); }
 

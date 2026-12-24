@@ -70,6 +70,7 @@ advance owed, the advance cut, other cuts, the net paid and the **advance still 
 - **A draft:** edit it, or cancel it.
 - **A posted entry:** *reverse* it, giving a reason, then enter it again. Reversing is allowed only while Accounting holds no
   live journal for it: if the journal is already posted, reverse it in Accounting first.
+  For a site expense, **Copy to new expense** opens the new entry already filled in: change the wrong item and post it.
 
 ## Reports (Construction > Reports)
 

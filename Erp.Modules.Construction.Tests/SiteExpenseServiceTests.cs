@@ -144,6 +144,30 @@ namespace Erp.Modules.Construction.Tests
         }
 
         [Fact]
+        public async Task A_reversed_expense_is_copied_corrected_and_posted_as_a_new_one()
+        {
+            var id = await Expenses().SaveAsync(DayOnSite());
+            await Expenses().PostAsync(id);
+            _accounting.SetStatus($"EXP:{id}", "Reversed");
+            await Expenses().ReverseAsync(id, "Wrong tips");
+            Assert.Null(await Expenses().GetForEditAsync(id));
+
+            var copy = (await Expenses().GetCopyAsync(id))!;
+            Assert.Equal((0, (string?)null, _p1, "CASH", Today), (copy.Id, copy.Number, copy.ProjectId, copy.PaymentAccountCode, copy.ExpenseDate));
+            Assert.Equal(new[] { (_labour, 6000m, "Sardar Karim"), (_tips, 300m, null), (_tea, 250m, "Tea stall"), (_water, 120m, null) },
+                copy.Lines.Select(l => (l.ExpenseHeadId, l.Amount, l.PaidTo)));
+            copy.Lines[1].Amount = 500;
+            var fixedId = await Expenses().SaveAsync(copy);
+            await Expenses().PostAsync(fixedId);
+
+            var saved = (await Expenses().GetAsync(fixedId))!;
+            Assert.Equal(($"EXP-{Today.Year}-0002", 6870m, SiteExpenseStatus.Posted), (saved.Number, saved.Total, saved.Status));
+            var old = (await Expenses().GetAsync(id))!;
+            Assert.Equal((6670m, SiteExpenseStatus.Reversed), (old.Total, old.Status));   // the old one is untouched
+            Assert.Null(await Expenses().GetCopyAsync(9999));
+        }
+
+        [Fact]
         public async Task A_draft_can_be_cancelled_and_lists_filter()
         {
             var a = await Expenses().SaveAsync(DayOnSite());

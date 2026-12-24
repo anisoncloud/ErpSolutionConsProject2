@@ -26,6 +26,8 @@ namespace Erp.Modules.Construction.Services
             DateTime? to = null, string? term = null);
         Task<SiteExpenseDetailsDto?> GetAsync(int id);
         Task<SiteExpenseEditDto?> GetForEditAsync(int id);
+        /// <summary>A new, unsaved expense filled in from an existing one of any status, e.g. to enter a reversed one again corrected.</summary>
+        Task<SiteExpenseEditDto?> GetCopyAsync(int id);
         Task<SiteExpenseFormOptions> FormOptionsAsync(int? keepProjectId = null);
         Task<int> SaveAsync(SiteExpenseEditDto dto);
         Task PostAsync(int id);
@@ -186,16 +188,27 @@ namespace Erp.Modules.Construction.Services
         public async Task<SiteExpenseEditDto?> GetForEditAsync(int id)
         {
             var e = await _uow.SiteExpenses.Query().AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
-            if (e is null || e.Status != SiteExpenseStatus.Draft) return null;
-            return new SiteExpenseEditDto
-            {
-                Id = e.Id, Number = e.Number, ExpenseDate = e.ExpenseDate, ProjectId = e.ProjectId, PaymentAccountCode = e.PaymentAccountCode, Notes = e.Notes,
-                Lines = e.Lines.OrderBy(l => l.LineNo).Select(l => new SiteExpenseLineEditDto
-                {
-                    ExpenseHeadId = l.ExpenseHeadId, PaidTo = l.PaidTo, Description = l.Description, Quantity = l.Quantity, Unit = l.Unit, Amount = l.Amount
-                }).ToList()
-            };
+            return e is null || e.Status != SiteExpenseStatus.Draft ? null : ToEdit(e);
         }
+
+        public async Task<SiteExpenseEditDto?> GetCopyAsync(int id)
+        {
+            var e = await _uow.SiteExpenses.Query().AsNoTracking().Include(x => x.Lines).FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+            if (e is null) return null;
+            var copy = ToEdit(e);
+            copy.Id = 0;
+            copy.Number = null;
+            return copy;
+        }
+
+        private static SiteExpenseEditDto ToEdit(SiteExpense e) => new()
+        {
+            Id = e.Id, Number = e.Number, ExpenseDate = e.ExpenseDate, ProjectId = e.ProjectId, PaymentAccountCode = e.PaymentAccountCode, Notes = e.Notes,
+            Lines = e.Lines.OrderBy(l => l.LineNo).Select(l => new SiteExpenseLineEditDto
+            {
+                ExpenseHeadId = l.ExpenseHeadId, PaidTo = l.PaidTo, Description = l.Description, Quantity = l.Quantity, Unit = l.Unit, Amount = l.Amount
+            }).ToList()
+        };
 
         public async Task<SiteExpenseFormOptions> FormOptionsAsync(int? keepProjectId = null)
         {
