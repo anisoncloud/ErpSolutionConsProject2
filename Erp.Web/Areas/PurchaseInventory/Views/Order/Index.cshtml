@@ -12,7 +12,8 @@
 <div class="page-header">
     <span class="page-icon"><i class="bi bi-cart"></i></span>
     <div><h1 class="page-title">Purchase orders</h1></div>
-    <div class="page-actions">@if (canManage) { <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New order</a> }</div>
+    <div class="page-actions">@if ((await Auth.AuthorizeAsync(User, Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions.InvoiceView)).Succeeded) { <a class="btn btn-outline-secondary" asp-action="Payments"><i class="bi bi-cash-coin"></i> Payments</a> }
+        @if (canManage) { <a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New order</a> }</div>
 </div>
 <partial name="_Alerts" />
 <div class="mb-2 d-flex gap-2">

@@ -40,8 +40,8 @@
     <div class="col-12"><label asp-for="Notes" class="form-label"></label><input asp-for="Notes" class="form-control" /></div>
     <div class="col-12">
         <div class="section-title"><i class="bi bi-tags"></i> Products</div>
-        <table class="table table-sm align-middle">
-            <thead><tr><th>Product</th><th style="width:8rem">Quantity</th><th style="width:9rem">Unit price</th></tr></thead>
+        <table class="table table-sm align-middle" id="orderLines">
+            <thead><tr><th>Product</th><th style="width:8rem">Quantity</th><th style="width:9rem">Unit price</th><th style="width:10rem" class="text-end">Total price</th></tr></thead>
             <tbody>
             @for (var i = 0; i < Model.Lines.Count; i++)
             {
@@ -64,16 +64,60 @@
                             </select>
                         }
                     </td>
-                    <td><input name="Lines[@i].Quantity" value="@line.Quantity" class="form-control form-control-sm" /></td>
-                    <td><input name="Lines[@i].UnitPrice" value="@line.UnitPrice" class="form-control form-control-sm" /></td>
+                    <td><input name="Lines[@i].Quantity" value="@line.Quantity" class="form-control form-control-sm qty" /></td>
+                    <td><input name="Lines[@i].UnitPrice" value="@line.UnitPrice" class="form-control form-control-sm price" /></td>
+                    <td class="text-end row-total"></td>
                 </tr>
             }
             </tbody>
+            <tfoot><tr class="fw-semibold"><td colspan="3" class="text-end">Order total (before tax)</td><td class="text-end" id="orderTotal"></td></tr></tfoot>
         </table>
         <div class="form-text">Leave unused rows on "none". Quantities on lines from a requisition cannot go above what the requisition still has open.</div>
     </div>
+    <div class="col-12"><div class="section-title mb-0"><i class="bi bi-cash-coin"></i> Advance payment <span class="text-muted small">(optional)</span></div></div>
+    <div class="col-md-4">
+        <label for="AdvanceAmount" class="form-label">Advance to pay</label>
+        <input id="AdvanceAmount" name="AdvanceAmount" type="number" min="0" step="0.01" value="@Model.AdvanceAmount?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" class="form-control text-end" />
+    </div>
+    <div class="col-md-4">
+        <label for="AdvanceDueDate" class="form-label">Pay by</label>
+        <input id="AdvanceDueDate" name="AdvanceDueDate" type="date" value="@Model.AdvanceDueDate?.ToString("yyyy-MM-dd")" class="form-control" />
+    </div>
+    <div class="col-md-4">
+        <div class="form-label">Balance after the advance</div>
+        <div class="fw-semibold pt-2" id="advanceBalance"></div>
+    </div>
+    <div class="col-12 form-text mt-1">This is what was agreed with the supplier; no money is recorded yet. After approval, record the actual payment and its date on the order's page.</div>
     <div class="col-12 form-actions">
         <button class="btn btn-primary"><i class="bi bi-check2"></i> Save draft</button>
         <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
     </div>
 </form>
+@section Scripts {
+<script>
+(function () {
+    const rows = document.querySelectorAll('#orderLines tbody tr');
+    const advance = document.getElementById('AdvanceAmount');
+    const num = v => { const n = parseFloat((v || '').replace(/,/g, '')); return isNaN(n) ? 0 : n; };
+    const money = n => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    function totals() {
+        let total = 0;
+        rows.forEach(tr => {
+            // Rows left on "none" are not saved, so they do not count.
+            const used = tr.querySelector('[name$=".ProductId"]').value !== '0';
+            const amount = used ? num(tr.querySelector('.qty').value) * num(tr.querySelector('.price').value) : 0;
+            tr.querySelector('.row-total').textContent = used ? money(amount) : '';
+            total += amount;
+        });
+        document.getElementById('orderTotal').textContent = money(total);
+        const left = total - num(advance.value), balance = document.getElementById('advanceBalance');
+        balance.textContent = money(left);
+        balance.classList.toggle('text-danger', left < 0);
+    }
+    const form = advance.form;
+    form.addEventListener('input', totals);
+    form.addEventListener('change', totals);
+    totals();
+})();
+</script>
+}

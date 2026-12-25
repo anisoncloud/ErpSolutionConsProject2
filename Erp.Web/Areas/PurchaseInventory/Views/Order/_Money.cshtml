@@ -6,7 +6,7 @@
     var canManage = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.InvoiceManage)).Succeeded;
     var canSend = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.PostingManage)).Succeeded && Model.AccountingAvailable;
     var canSeeInvoices = (await Auth.AuthorizeAsync(User, PurchaseInventoryPermissions.InvoiceView)).Succeeded;
-    var suggested = Math.Max(Model.OrderTotal - Model.Paid, 0);
+    var suggested = Model.AdvanceToPay > 0 ? Model.AdvanceToPay : Math.Max(Model.OrderTotal - Model.Paid, 0);
 }
 <div class="section-title mt-4"><i class="bi bi-cash-coin"></i> Payments and bills</div>
 <div class="row g-4" style="max-width:80rem">
@@ -18,6 +18,14 @@
                 <tr class="fw-semibold"><td>Still to receive</td><td class="text-end">@Model.StillToReceive.ToString("N2")</td></tr>
                 <tr><td>Billed@(Model.IsBilledUpfront ? " (whole order)" : "")</td><td class="text-end">@Model.Billed.ToString("N2")</td></tr>
                 <tr><td>Paid</td><td class="text-end">@Model.Paid.ToString("N2")</td></tr>
+                @if (Model.AdvanceAgreed > 0)
+                {
+                    <tr><td>Agreed advance</td><td class="text-end">@Model.AdvanceAgreed.ToString("N2")</td></tr>
+                    <tr class="@(Model.AdvanceToPay > 0 ? "text-danger fw-semibold" : "")">
+                        <td>Advance still to pay@(Model.AdvanceToPay > 0 && Model.AdvanceDueDate is DateTime due ? ", by " + due.ToString("dd MMM yyyy") : "")</td>
+                        <td class="text-end">@Model.AdvanceToPay.ToString("N2")</td>
+                    </tr>
+                }
                 <tr class="fw-semibold @(Model.AdvanceLeft > 0 ? "text-success" : "")">
                     <td>@(Model.AdvanceLeft >= 0 ? "Advance left (paid, not billed yet)" : "Billed, not paid yet")</td>
                     <td class="text-end">@Math.Abs(Model.AdvanceLeft).ToString("N2")</td>
@@ -39,15 +47,17 @@
 
     <div class="col-lg-8">
         <table class="table table-sm align-middle">
-            <thead><tr><th>Payment</th><th>Date</th><th>From</th><th class="text-end">Amount</th><th>Accounting</th><th class="text-end">Not matched yet</th><th></th></tr></thead>
+            <thead><tr><th>Payment</th><th>Date</th><th>Kind</th><th>From</th><th class="text-end">Amount</th><th class="text-end">Balance after</th><th>Accounting</th><th class="text-end">Not matched yet</th><th></th></tr></thead>
             <tbody>
             @foreach (var p in Model.Payments)
             {
                 <tr class="@(p.Status == SupplierPaymentStatus.Cancelled ? "text-muted text-decoration-line-through" : "")">
                     <td>@p.Number @if (p.Reference != null) { <span class="small text-muted">@p.Reference</span> }</td>
                     <td class="text-nowrap">@p.PaymentDate.ToString("dd MMM yyyy")</td>
+                    <td class="text-nowrap">@(p.IsAdvance ? "Advance" : "Later payment")</td>
                     <td>@p.CashAccountCode</td>
                     <td class="text-end">@p.Amount.ToString("N2")</td>
+                    <td class="text-end">@(p.Status == SupplierPaymentStatus.Cancelled ? "" : p.BalanceAfter.ToString("N2"))</td>
                     <td>
                         @if (p.Status == SupplierPaymentStatus.Cancelled) { <span class="small">cancelled: @p.CancelReason</span> }
                         else if (p.VoucherId is int vid) { <a asp-area="Accounting" asp-controller="Voucher" asp-action="Details" asp-route-id="@vid">@(p.VoucherNo ?? "Draft voucher")</a> <span class="badge text-bg-light border">@p.VoucherStatus</span> }
@@ -70,7 +80,7 @@
                     </td>
                 </tr>
             }
-            @if (Model.Payments.Count == 0) { <tr class="text-muted"><td colspan="7">No payment yet.</td></tr> }
+            @if (Model.Payments.Count == 0) { <tr class="text-muted"><td colspan="9">No payment yet.</td></tr> }
             </tbody>
         </table>
 
@@ -138,7 +148,7 @@
                     <div class="col-md-4"><label class="form-label small">Cheque / reference</label><input name="Reference" maxlength="50" class="form-control form-control-sm" /></div>
                     <div class="col-md-8"><label class="form-label small">Notes</label><input name="Notes" maxlength="300" class="form-control form-control-sm" placeholder="e.g. full payment, goods to be delivered as needed" /></div>
                     <div class="col-12"><button class="btn btn-primary btn-sm"><i class="bi bi-cash"></i> Record payment</button>
-                        <span class="form-text ms-2">The amount starts at what is not paid yet. It goes to Accounting as a payment to the supplier (an advance until matched to bills).</span></div>
+                        <span class="form-text ms-2">The amount starts at @(Model.AdvanceToPay > 0 ? "the agreed advance still to pay" : "what is not paid yet"); change it if needed. It goes to Accounting as a payment to the supplier (an advance until matched to bills).</span></div>
                 </form>
             </details>
         }

@@ -40,6 +40,52 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public string? VoucherStatus { get; set; }
         /// <summary>Once posted in Accounting: what is not matched to a bill yet (the supplier's advance).</summary>
         public decimal? Unmatched { get; set; }
+        /// <summary>Paid before the day of the order's first posted goods receipt (or nothing is received yet).</summary>
+        public bool IsAdvance { get; set; }
+        /// <summary>Order total (before tax) less everything paid up to and including this payment; negative when paid above it.</summary>
+        public decimal BalanceAfter { get; set; }
+    }
+
+    /// <summary>A payment in the list over all orders.</summary>
+    public class PaymentRegisterRowDto : OrderPaymentRowDto
+    {
+        public int OrderId { get; set; }
+        public string OrderNumber { get; set; } = string.Empty;
+        public string SupplierName { get; set; } = string.Empty;
+        /// <summary>The products on the order: a payment is for the whole order, not for one of them.</summary>
+        public string Products { get; set; } = string.Empty;
+        public decimal OrderTotal { get; set; }
+    }
+
+    /// <summary>An order whose agreed advance is not fully paid.</summary>
+    public class AdvanceDueRowDto
+    {
+        public int OrderId { get; set; }
+        public string OrderNumber { get; set; } = string.Empty;
+        public string SupplierName { get; set; } = string.Empty;
+        public string Products { get; set; } = string.Empty;
+        public DateTime? DueDate { get; set; }
+        public decimal Agreed { get; set; }
+        public decimal Paid { get; set; }
+        public decimal ToPay => Agreed - Paid;
+    }
+
+    public class PaymentFilter
+    {
+        public int? SupplierId { get; set; }
+        public int? ProductId { get; set; }
+        public DateTime? From { get; set; }
+        public DateTime? To { get; set; }
+        /// <summary>True: only advances. False: only later payments.</summary>
+        public bool? Advance { get; set; }
+    }
+
+    public class PaymentRegisterDto
+    {
+        /// <summary>Newest first; cancelled payments are left out.</summary>
+        public List<PaymentRegisterRowDto> Payments { get; set; } = new();
+        /// <summary>Whatever the dates: what is still to be paid, earliest due first.</summary>
+        public List<AdvanceDueRowDto> AdvancesDue { get; set; } = new();
     }
 
     /// <summary>A bill of the order: the upfront bill or a supplier invoice for a receipt.</summary>
@@ -81,6 +127,10 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public decimal Paid => Payments.Where(p => p.Status == SupplierPaymentStatus.Recorded).Sum(p => p.Amount);
         /// <summary>Paid but not billed yet (before tax): positive is an advance with the supplier.</summary>
         public decimal AdvanceLeft => Paid - Billed;
+        /// <summary>The advance agreed on the order, and what of it is not paid yet.</summary>
+        public decimal AdvanceAgreed { get; set; }
+        public DateTime? AdvanceDueDate { get; set; }
+        public decimal AdvanceToPay => Math.Max(AdvanceAgreed - Paid, 0);
         public List<OrderPaymentRowDto> Payments { get; set; } = new();
         public List<OrderBillRowDto> Bills { get; set; } = new();
         public bool AccountingAvailable { get; set; }

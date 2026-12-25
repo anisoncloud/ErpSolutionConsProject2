@@ -1,0 +1,80 @@
+@model Erp.Modules.PurchaseInventory.DTOs.PaymentRegisterDto
+@using Erp.Modules.PurchaseInventory.DTOs
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Supplier payments";
+    var f = (PaymentFilter)ViewBag.Filter;
+    var suppliers = (List<SupplierOptionDto>)ViewBag.Suppliers;
+    var products = (List<ProductDto>)ViewBag.Products;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-cash-coin"></i></span><div><h1 class="page-title">Supplier payments</h1><p class="page-subtitle text-muted">
+    Every payment on purchase orders by date: advances (paid before the first delivery) and later payments. Cancelled payments are left out.
+</p></div></div>
+<form method="get" class="filter-bar d-print-none">
+    <div class="col-md-3"><select name="ProductId" class="form-select">
+        <option value="">All products</option>
+        @foreach (var p in products) { <option value="@p.Id" selected="@(p.Id == f.ProductId)">@p.Code - @p.Name</option> }
+    </select></div>
+    <div class="col-md-3"><select name="SupplierId" class="form-select">
+        <option value="">All suppliers</option>
+        @foreach (var s in suppliers) { <option value="@s.Id" selected="@(s.Id == f.SupplierId)">@s.Label</option> }
+    </select></div>
+    <div class="col-auto"><select name="Advance" class="form-select">
+        <option value="">Advances and later payments</option>
+        <option value="true" selected="@(f.Advance == true)">Advances</option>
+        <option value="false" selected="@(f.Advance == false)">Later payments</option>
+    </select></div>
+    <div class="col-auto"><input type="date" name="From" value="@f.From?.ToString("yyyy-MM-dd")" class="form-control" title="From" /></div>
+    <div class="col-auto"><input type="date" name="To" value="@f.To?.ToString("yyyy-MM-dd")" class="form-control" title="To" /></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Show</button></div>
+    <div class="col-auto"><button type="button" class="btn btn-outline-primary" onclick="window.print()">Print</button></div>
+</form>
+
+@if (Model.AdvancesDue.Count > 0)
+{
+    <div class="section-title"><i class="bi bi-alarm"></i> Advances still to pay</div>
+    <table class="table table-sm align-middle">
+        <thead><tr><th>Pay by</th><th>Order</th><th>Supplier</th><th>Products on the order</th><th class="text-end">Agreed</th><th class="text-end">Paid</th><th class="text-end">Still to pay</th></tr></thead>
+        <tbody>
+        @foreach (var a in Model.AdvancesDue)
+        {
+            <tr>
+                <td class="text-nowrap @(a.DueDate < DateTime.Today ? "text-danger fw-semibold" : "")">@(a.DueDate?.ToString("dd MMM yyyy") ?? "no date")@(a.DueDate < DateTime.Today ? " (late)" : "")</td>
+                <td><a class="doc-no" asp-action="Details" asp-route-id="@a.OrderId">@a.OrderNumber</a></td>
+                <td>@a.SupplierName</td>
+                <td>@a.Products</td>
+                <td class="text-end">@a.Agreed.ToString("N2")</td>
+                <td class="text-end">@a.Paid.ToString("N2")</td>
+                <td class="text-end fw-semibold">@a.ToPay.ToString("N2")</td>
+            </tr>
+        }
+        </tbody>
+        <tfoot><tr class="fw-semibold"><td colspan="6" class="text-end">Total</td><td class="text-end">@Model.AdvancesDue.Sum(a => a.ToPay).ToString("N2")</td></tr></tfoot>
+    </table>
+    <div class="form-text mb-3">Approved orders only. The dates above do not filter this list.</div>
+}
+
+<div class="section-title"><i class="bi bi-cash-coin"></i> Payments made</div>
+<table class="table table-sm align-middle">
+    <thead><tr><th>Date</th><th>Payment</th><th>Kind</th><th>Order</th><th>Supplier</th><th>Products on the order</th><th>From</th><th class="text-end">Order total</th><th class="text-end">Paid</th><th class="text-end">Order balance after</th></tr></thead>
+    <tbody>
+    @foreach (var p in Model.Payments)
+    {
+        <tr>
+            <td class="text-nowrap">@p.PaymentDate.ToString("dd MMM yyyy")</td>
+            <td>@p.Number @if (p.Reference != null) { <span class="small text-muted">@p.Reference</span> }</td>
+            <td><span class="badge text-bg-@(p.IsAdvance ? "info" : "light")">@(p.IsAdvance ? "Advance" : "Later payment")</span></td>
+            <td><a class="doc-no" asp-action="Details" asp-route-id="@p.OrderId">@p.OrderNumber</a></td>
+            <td>@p.SupplierName</td>
+            <td>@p.Products</td>
+            <td>@p.CashAccountCode</td>
+            <td class="text-end">@p.OrderTotal.ToString("N2")</td>
+            <td class="text-end fw-semibold">@p.Amount.ToString("N2")</td>
+            <td class="text-end">@p.BalanceAfter.ToString("N2")</td>
+        </tr>
+    }
+    @if (Model.Payments.Count == 0) { <tr><td colspan="10" class="empty-state"><i class="bi bi-cash-coin"></i>No payments found.</td></tr> }
+    </tbody>
+    @if (Model.Payments.Count > 0) { <tfoot><tr class="fw-semibold"><td colspan="8" class="text-end">Total paid</td><td class="text-end">@Model.Payments.Sum(p => p.Amount).ToString("N2")</td><td></td></tr></tfoot> }
+</table>
+<div class="form-text">A payment is for the whole order. When an order has several products, choosing one of them shows the order's full payments, not that product's share. Totals and balances are before tax.</div>

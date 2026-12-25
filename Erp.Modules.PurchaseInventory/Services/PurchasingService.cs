@@ -280,6 +280,7 @@ namespace Erp.Modules.PurchaseInventory.Services
                 ProjectId = o.ProjectId, ProjectLabel = o.ProjectId is null ? null : project is null ? $"Project #{o.ProjectId}" : $"{project.Code} - {project.Name}",
                 SupplierPhone = sup?.Phone, SupplierEmail = sup?.Email, Status = o.Status, OrderDate = o.OrderDate, ExpectedDate = o.ExpectedDate,
                 PaymentTermsDays = o.PaymentTermsDays, DeliveryAddress = o.DeliveryAddress, Notes = o.Notes, Total = o.Total, IsOverdue = o.IsOverdue(DateTime.Today),
+                AdvanceAmount = o.AdvanceAmount, AdvanceDueDate = o.AdvanceDueDate,
                 CreatedBy = o.CreatedBy, ApprovedBy = o.ApprovedBy, ApprovedAt = o.ApprovedAt, SentAt = o.SentAt,
                 RejectionReason = o.RejectionReason, CancelReason = o.CancelReason, CloseReason = o.CloseReason,
                 RequisitionId = o.RequisitionId, RequisitionNumber = prNumber, RfqId = o.RfqId, RfqNumber = rfqNumber,
@@ -302,7 +303,7 @@ namespace Erp.Modules.PurchaseInventory.Services
             {
                 Id = o.Id, Number = o.Number, SupplierId = o.SupplierId, OrderDate = o.OrderDate, ExpectedDate = o.ExpectedDate, PaymentTermsDays = o.PaymentTermsDays,
                 DeliveryAddress = o.DeliveryAddress, Notes = o.Notes, RejectionReason = o.RejectionReason, RequisitionId = o.RequisitionId,
-                ProjectId = o.ProjectId,
+                ProjectId = o.ProjectId, AdvanceAmount = o.AdvanceAmount == 0 ? null : o.AdvanceAmount, AdvanceDueDate = o.AdvanceDueDate,
                 Lines = o.Lines.OrderBy(l => l.Id).Select(l => new OrderLineEditDto
                     { ProductId = l.ProductId, Quantity = l.Quantity, UnitPrice = l.UnitPrice, RequisitionLineId = l.RequisitionLineId }).ToList()
             };
@@ -347,6 +348,7 @@ namespace Erp.Modules.PurchaseInventory.Services
                         await ApplyRequisitionDeltasAsync(po, before, after);
                     }
                     po.SetProject(projectId, by);
+                    po.SetAdvance(dto.AdvanceAmount ?? 0, dto.AdvanceDueDate, by);
                     await _uow.SaveChangesAsync();   // the new id exists only after the insert
                     return po.Id;
                 });

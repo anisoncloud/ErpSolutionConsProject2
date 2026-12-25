@@ -56,6 +56,16 @@ namespace Erp.Web.Areas.PurchaseInventory.Controllers
 
         // ------------------------------------------------ payments and the bill for the whole order
 
+        /// <summary>Every payment on the orders by date, and the agreed advances still to pay.</summary>
+        [HttpGet, Authorize(Policy = PurchaseInventoryPermissions.InvoiceView)]
+        public async Task<IActionResult> Payments(PaymentFilter filter)
+        {
+            ViewBag.Filter = filter;
+            ViewBag.Suppliers = await _purchasing.ListSuppliersAsync();
+            ViewBag.Products = await _catalog.ListProductsAsync(null, null, activeOnly: false);
+            return View(await _payments.ListPaymentsAsync(filter));
+        }
+
         /// <summary>Records a payment and, for someone who may send to Accounting, sends it at once.</summary>
         [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = PurchaseInventoryPermissions.InvoiceManage)]
         public async Task<IActionResult> Pay(OrderPaymentEditDto dto)

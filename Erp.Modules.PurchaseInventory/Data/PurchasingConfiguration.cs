@@ -52,6 +52,7 @@ namespace Erp.Modules.PurchaseInventory.Data
             b.Property(x => x.CloseReason).HasMaxLength(300);
             b.Property(x => x.UpfrontBillNo).HasMaxLength(50);
             b.Property(x => x.UpfrontBilledBy).HasMaxLength(256);
+            b.Property(x => x.AdvanceAmount).HasPrecision(18, 2);
             b.Property(x => x.Status).HasConversion<int>();
             b.Property(x => x.RowVersion).IsRowVersion();
             b.Ignore(x => x.Total);

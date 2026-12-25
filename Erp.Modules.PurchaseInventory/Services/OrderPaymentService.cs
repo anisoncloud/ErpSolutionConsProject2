@@ -24,6 +24,8 @@ namespace Erp.Modules.PurchaseInventory.Services
     public interface IOrderPaymentService
     {
         Task<OrderMoneyDto?> GetAsync(int orderId);
+        /// <summary>The payments on all orders by date, and the agreed advances still to pay.</summary>
+        Task<PaymentRegisterDto> ListPaymentsAsync(PaymentFilter filter);
         Task<int> RecordPaymentAsync(OrderPaymentEditDto dto);
         /// <summary>Sends the payment to Accounting as a draft payment voucher. Safe to repeat.</summary>
         Task SendPaymentAsync(int paymentId);
@@ -113,12 +115,14 @@ namespace Erp.Modules.PurchaseInventory.Services
                 UpfrontVatCode = order.UpfrontVatCodeId is int vat ? taxCodes.FirstOrDefault(c => c.Id == vat) is { } c ? $"{c.Code} ({c.RatePercent:0.##}%)" : $"#{vat}" : null,
                 AccountingAvailable = _accounting is not null, TaxCodes = taxCodes,
                 CashAccounts = _accounting is null ? Array.Empty<PostingAccountDto>() : await _accounting.ListCashAccountsAsync(),
+                AdvanceAgreed = order.AdvanceAmount, AdvanceDueDate = order.AdvanceDueDate,
                 Payments = payments.Select(p => new OrderPaymentRowDto
                 {
                     Id = p.Id, Number = p.Number, PaymentDate = p.PaymentDate, Amount = p.Amount, CashAccountCode = p.CashAccountCode, Reference = p.Reference,
                     Notes = p.Notes, Status = p.Status, CancelReason = p.CancelReason, CreatedBy = p.CreatedBy
                 }).ToList()
             };
+            MarkPayments(dto.Payments, order.Total, (await FirstReceiptsAsync(new[] { orderId })).TryGetValue(orderId, out var first) ? first : null);
             if (order.IsBilledUpfront)
                 dto.Bills.Add(new OrderBillRowDto
                 {
@@ -148,6 +152,71 @@ namespace Erp.Modules.PurchaseInventory.Services
                 dto.CanSettle = dto.Payments.Any(p => p.Status == SupplierPaymentStatus.Recorded && p.Unmatched > 0) && dto.Bills.Any(b => b.Outstanding > 0);
             }
             return dto;
+        }
+
+        /// <summary>The date of each order's first posted goods receipt; orders with none are left out.</summary>
+        private async Task<Dictionary<int, DateTime>> FirstReceiptsAsync(IReadOnlyCollection<int> orderIds) =>
+            (await _uow.GoodsReceipts.Query().AsNoTracking()
+                .Where(r => orderIds.Contains(r.OrderId) && !r.IsDeleted && r.Status == GoodsReceiptStatus.Posted)
+                .Select(r => new { r.OrderId, r.ReceiptDate }).ToListAsync())
+            .GroupBy(r => r.OrderId).ToDictionary(g => g.Key, g => g.Min(r => r.ReceiptDate).Date);
+
+        /// <summary>Sets each payment's kind and the balance after it. The rows are one order's payments, oldest first.</summary>
+        private static void MarkPayments(IEnumerable<OrderPaymentRowDto> payments, decimal orderTotal, DateTime? firstReceipt)
+        {
+            var balance = orderTotal;
+            foreach (var p in payments)
+            {
+                p.IsAdvance = firstReceipt is null || p.PaymentDate < firstReceipt;
+                if (p.Status == SupplierPaymentStatus.Recorded) balance -= p.Amount;
+                p.BalanceAfter = balance;
+            }
+        }
+
+        public async Task<PaymentRegisterDto> ListPaymentsAsync(PaymentFilter filter)
+        {
+            Require(PurchaseInventoryPermissions.InvoiceView);
+            var payments = await _uow.SupplierPayments.Query().AsNoTracking()
+                .Where(p => !p.IsDeleted && p.Status == SupplierPaymentStatus.Recorded && (filter.SupplierId == null || p.SupplierId == filter.SupplierId))
+                .OrderBy(p => p.PaymentDate).ThenBy(p => p.Id).ToListAsync();
+            var paidOrders = payments.Select(p => p.OrderId).Distinct().ToList();
+            var orders = await _uow.PurchaseOrders.Query().AsNoTracking().Include(o => o.Lines)
+                .Where(o => !o.IsDeleted && (filter.SupplierId == null || o.SupplierId == filter.SupplierId)
+                            && (filter.ProductId == null || o.Lines.Any(l => l.ProductId == filter.ProductId))
+                            && (paidOrders.Contains(o.Id) || o.AdvanceAmount > 0))
+                .ToListAsync();
+            var orderIds = orders.Select(o => o.Id).ToList();
+            var received = await FirstReceiptsAsync(orderIds);
+            var productIds = orders.SelectMany(o => o.Lines).Select(l => l.ProductId).Distinct().ToList();
+            var products = await _uow.Products.Query().AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name);
+            var suppliers = (await new SupplierLookup(_uow).GetByIdsAsync(orders.Select(o => o.SupplierId).Distinct().ToList())).ToDictionary(s => s.Id, s => s.Name);
+            string Supplier(PurchaseOrder o) => suppliers.GetValueOrDefault(o.SupplierId) ?? $"Supplier #{o.SupplierId}";
+            string Products(PurchaseOrder o) => string.Join(", ", o.Lines.OrderBy(l => l.Id).Select(l => products.GetValueOrDefault(l.ProductId) ?? "?"));
+
+            var result = new PaymentRegisterDto();
+            foreach (var o in orders)
+            {
+                // Every payment of the order is counted first, so that the balances are right whatever the dates asked for.
+                var rows = payments.Where(p => p.OrderId == o.Id).Select(p => new PaymentRegisterRowDto
+                {
+                    Id = p.Id, Number = p.Number, PaymentDate = p.PaymentDate, Amount = p.Amount, CashAccountCode = p.CashAccountCode, Reference = p.Reference,
+                    Notes = p.Notes, Status = p.Status, CreatedBy = p.CreatedBy, OrderId = o.Id, OrderNumber = o.Number, OrderTotal = o.Total,
+                    SupplierName = Supplier(o), Products = Products(o)
+                }).ToList();
+                MarkPayments(rows, o.Total, received.TryGetValue(o.Id, out var first) ? first : null);
+                result.Payments.AddRange(rows.Where(p => (filter.From == null || p.PaymentDate >= filter.From.Value.Date)
+                    && (filter.To == null || p.PaymentDate <= filter.To.Value.Date) && (filter.Advance == null || p.IsAdvance == filter.Advance)));
+
+                var paid = rows.Sum(p => p.Amount);
+                if (o.AdvanceAmount > paid && o.Status is PurchaseOrderStatus.Approved or PurchaseOrderStatus.Sent or PurchaseOrderStatus.PartiallyReceived or PurchaseOrderStatus.Received)
+                    result.AdvancesDue.Add(new AdvanceDueRowDto
+                    {
+                        OrderId = o.Id, OrderNumber = o.Number, SupplierName = Supplier(o), Products = Products(o), DueDate = o.AdvanceDueDate, Agreed = o.AdvanceAmount, Paid = paid
+                    });
+            }
+            result.Payments = result.Payments.OrderByDescending(p => p.PaymentDate).ThenByDescending(p => p.Id).ToList();
+            result.AdvancesDue = result.AdvancesDue.OrderBy(a => a.DueDate ?? DateTime.MaxValue).ThenBy(a => a.OrderId).ToList();
+            return result;
         }
 
         // ================================================================ payments

@@ -751,6 +751,46 @@ namespace Erp.Modules.PurchaseInventory.Tests.Services
             await Purchasing().CancelOrderAsync(order, "not needed");
         }
 
+        [Fact]
+        public async Task An_agreed_advance_is_tracked_until_paid_and_payments_are_listed_by_date()
+        {
+            await Posting().SaveSettingsAsync(Settings());
+            OrderEditDto Order(decimal? advance, DateTime? due) => new()
+            {
+                SupplierId = SupplierId, OrderDate = Today.AddDays(-10), ExpectedDate = Today, AdvanceAmount = advance, AdvanceDueDate = due,
+                Lines = { new OrderLineEditDto { ProductId = ProductId, Quantity = 10, UnitPrice = 5 }, new OrderLineEditDto { ProductId = ServiceId, Quantity = 1, UnitPrice = 100 } }
+            };
+            await Refused(() => Purchasing().SaveOrderAsync(Order(-1, null)), "negative");
+            await Refused(() => Purchasing().SaveOrderAsync(Order(40, Today.AddDays(-11))), "before the order date");
+            var order = await Purchasing().SaveOrderAsync(Order(40, Today.AddDays(-5)));
+            Assert.Equal((40m, Today.AddDays(-5)), ((await Purchasing().GetOrderForEditAsync(order))!.AdvanceAmount, (await Purchasing().GetOrderAsync(order))!.AdvanceDueDate));
+            Assert.Empty((await Payments().ListPaymentsAsync(new PaymentFilter())).AdvancesDue);   // not approved yet
+            await Purchasing().SubmitOrderAsync(order);
+            await Purchasing(As("boss")).ApproveOrderAsync(order);
+
+            async Task Pay(decimal amount, DateTime date) => await Payments().RecordPaymentAsync(
+                new OrderPaymentEditDto { OrderId = order, PaymentDate = date, Amount = amount, CashAccountCode = CashCode() });
+            await Pay(30, Today.AddDays(-6));
+            var due = Assert.Single((await Payments().ListPaymentsAsync(new PaymentFilter())).AdvancesDue);
+            Assert.Equal((40m, 30m, 10m, Today.AddDays(-5)), (due.Agreed, due.Paid, due.ToPay, due.DueDate));
+            Assert.Equal(10m, (await Payments().GetAsync(order))!.AdvanceToPay);
+
+            await Pay(10, Today.AddDays(-4));
+            await PostedReceiptAsync(order, 4);   // today
+            await Pay(60, Today);
+            var money = (await Payments().GetAsync(order))!;
+            Assert.Equal(new[] { (true, 120m), (true, 110m), (false, 50m) }, money.Payments.Select(p => (p.IsAdvance, p.BalanceAfter)));
+            Assert.Equal(0m, money.AdvanceToPay);
+
+            var all = await Payments().ListPaymentsAsync(new PaymentFilter { ProductId = ProductId, SupplierId = SupplierId });
+            Assert.Empty(all.AdvancesDue);
+            Assert.Equal(new[] { 60m, 10m, 30m }, all.Payments.Select(p => p.Amount));   // newest first
+            var second = Assert.Single((await Payments().ListPaymentsAsync(new PaymentFilter { From = Today.AddDays(-4), Advance = true })).Payments);
+            Assert.Equal((10m, 110m), (second.Amount, second.BalanceAfter));   // the earlier payment still counts in the balance
+            Assert.Empty((await Payments().ListPaymentsAsync(new PaymentFilter { ProductId = 9999 })).Payments);
+            await Refused(() => Payments("guest", Security.PurchaseInventoryPermissions.InvoiceView).ListPaymentsAsync(new PaymentFilter()), "permission");
+        }
+
         private class Accountant : A.Services.IAccountingUserContext
         {
             public Guid? UserId => Guid.Empty;

@@ -51,6 +51,12 @@
     <dt class="col-sm-3">Order date</dt><dd class="col-sm-9">@Model.OrderDate.ToString("dd MMM yyyy")</dd>
     <dt class="col-sm-3">Expected delivery</dt><dd class="col-sm-9">@Model.ExpectedDate.ToString("dd MMM yyyy")</dd>
     <dt class="col-sm-3">Payment terms</dt><dd class="col-sm-9">@Model.PaymentTermsDays days</dd>
+    @if (Model.AdvanceAmount > 0)
+    {
+        <dt class="col-sm-3">Agreed advance</dt>
+        <dd class="col-sm-9">@Model.AdvanceAmount.ToString("N2")@(Model.AdvanceDueDate is DateTime due ? ", pay by " + due.ToString("dd MMM yyyy") : "")
+            @if (s is PurchaseOrderStatus.Draft or PurchaseOrderStatus.Submitted) { <div class="form-text">It can be paid here once the order is approved.</div> }</dd>
+    }
     @{
         var projects = ViewBag.Projects as IReadOnlyList<Erp.Core.Contracts.Construction.ProjectLookupDto> ?? Array.Empty<Erp.Core.Contracts.Construction.ProjectLookupDto>();
         var mayChangeProject = canManage && projects.Count > 0 && s is not (PurchaseOrderStatus.Closed or PurchaseOrderStatus.Cancelled);

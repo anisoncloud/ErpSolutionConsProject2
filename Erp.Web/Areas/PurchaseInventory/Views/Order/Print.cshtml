@@ -19,6 +19,7 @@
             <div><span class="text-muted">Date:</span> @Model.OrderDate.ToString("yyyy-MM-dd")</div>
             <div><span class="text-muted">Delivery by:</span> @Model.ExpectedDate.ToString("yyyy-MM-dd")</div>
             <div><span class="text-muted">Payment terms:</span> @Model.PaymentTermsDays days</div>
+            @if (Model.AdvanceAmount > 0) { <div><span class="text-muted">Advance:</span> @Model.AdvanceAmount.ToString("N2")@(Model.AdvanceDueDate is DateTime due ? " by " + due.ToString("yyyy-MM-dd") : "")</div> }
             @if (!string.IsNullOrEmpty(Model.DeliveryAddress)) { <div><span class="text-muted">Deliver to:</span> @Model.DeliveryAddress</div> }
         </div>
     </div>

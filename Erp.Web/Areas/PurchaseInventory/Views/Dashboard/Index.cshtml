@@ -14,6 +14,7 @@
     @await Html.PartialAsync("_Tile", T("Rfq","Index","bi-chat-square-quote","sky","Requests for quotation","Prices from suppliers"))
     @await Html.PartialAsync("_Tile", T("Order","Index","bi-cart","indigo","Purchase orders","Orders sent to suppliers"))
     @await Html.PartialAsync("_Tile", T("Order","Index","bi-alarm","rose","Overdue orders","Orders past their delivery date", new { area = "PurchaseInventory", filter = "Overdue" }))
+    @await Html.PartialAsync("_Tile", T("Order","Payments","bi-cash-coin","violet","Supplier payments","Advances to pay and payments by date"))
     @await Html.PartialAsync("_Tile", T("Receipt","Index","bi-box-arrow-in-down","green","Goods receipts","Receive and inspect deliveries"))
     @await Html.PartialAsync("_Tile", T("Invoice","Index","bi-receipt-cutoff","teal","Supplier invoices","Bills matched to orders and receipts"))
 </div>

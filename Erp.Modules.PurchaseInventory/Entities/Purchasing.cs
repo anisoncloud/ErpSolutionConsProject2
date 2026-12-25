@@ -224,6 +224,10 @@ namespace Erp.Modules.PurchaseInventory.Entities
         /// before the goods arrive. Receipts default to the project's site store.
         /// </summary>
         public int? ProjectId { get; private set; }
+        /// <summary>The advance agreed with the supplier (zero when none). A plan only: the money is a <see cref="SupplierPayment"/>, after approval.</summary>
+        public decimal AdvanceAmount { get; private set; }
+        /// <summary>The day the advance is to be paid by; null when no date was agreed.</summary>
+        public DateTime? AdvanceDueDate { get; private set; }
         public byte[] RowVersion { get; private set; } = Array.Empty<byte>();
         public IReadOnlyCollection<PurchaseOrderLine> Lines => _lines;
 
@@ -246,6 +250,18 @@ namespace Erp.Modules.PurchaseInventory.Entities
             UpfrontBillDate = billDate.Date;
             UpfrontVatCodeId = vatCodeId is > 0 ? vatCodeId : null;
             UpfrontBilledBy = by;
+            Touch(by);
+        }
+
+        /// <summary>The agreed advance, set while the order is a draft. It may be above the total, which is before tax.</summary>
+        public void SetAdvance(decimal amount, DateTime? dueDate, string? by)
+        {
+            RequireDraft();
+            if (amount < 0) throw new PiDomainException("The advance cannot be negative.");
+            var value = Math.Round(amount, 2, MidpointRounding.AwayFromZero);
+            if (value > 0 && dueDate is DateTime due && due.Date < OrderDate) throw new PiDomainException("The advance cannot be due before the order date.");
+            AdvanceAmount = value;
+            AdvanceDueDate = value > 0 ? dueDate?.Date : null;
             Touch(by);
         }
 

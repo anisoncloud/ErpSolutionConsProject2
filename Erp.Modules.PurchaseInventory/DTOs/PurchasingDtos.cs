@@ -100,6 +100,9 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public int? RequisitionId { get; set; }
         /// <summary>Optional construction project the goods are for.</summary>
         public int? ProjectId { get; set; }
+        /// <summary>The agreed advance; empty or zero when there is none.</summary>
+        public decimal? AdvanceAmount { get; set; }
+        public DateTime? AdvanceDueDate { get; set; }
         public List<OrderLineEditDto> Lines { get; set; } = new();
     }
 
@@ -128,6 +131,8 @@ namespace Erp.Modules.PurchaseInventory.DTOs
         public int? ProjectId { get; set; }
         public string? ProjectLabel { get; set; }
         public decimal Total { get; set; }
+        public decimal AdvanceAmount { get; set; }
+        public DateTime? AdvanceDueDate { get; set; }
         public bool IsOverdue { get; set; }
         public string? CreatedBy { get; set; }
         public string? ApprovedBy { get; set; }
