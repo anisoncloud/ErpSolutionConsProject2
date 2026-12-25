@@ -62,6 +62,18 @@ Same working rules as Accounting: update this file after every step (what was do
 
 ## Change log (newest first)
 
+### 2026-12-26 (order form totals, agreed advance, payments by date)
+- At the user's request. Order form: "Total price" on each row and the order total, worked out while typing; "Advance to pay" and "Pay by"
+  with the balance after it. `PurchaseOrder.AdvanceAmount` / `AdvanceDueDate` (`SetAdvance`, draft only) are the agreement, not money:
+  payments are still recorded on the order's page after approval. The advance also shows on the order and its print.
+- Order page: advance still to pay; the pay form starts at it; each payment shows its kind (an advance is paid before the day of the
+  first posted receipt) and the order balance after it.
+- New page `Order/Payments` (`IOrderPaymentService.ListPaymentsAsync`, needs `PI.Invoice.View`): advances still to pay by due date, and
+  every payment by date, filtered by product, supplier, kind and dates. Linked from the order list and the module's start page.
+- Known gaps: a payment belongs to the whole order, not to one product; only one agreed advance per order (no payment schedule).
+- Migration `AddOrderAdvance` (two columns on `pi.PurchaseOrder`): applied on one computer 2026-12-26, still to apply on the other. Tests: 1 new in `AccountingIntegrationTests`.
+  Not tried in a browser. Commit `0fc4bcd`.
+
 ### 2026-12-23 (for Construction: what was bought, counted when ordered)
 - `IProjectMaterialReport.BoughtLinesAsync`: the projects' purchase orders (approved, sent, partly received, received; closed
   short at the received quantity) by order date at the ordered quantity, posted direct purchases, and posted receipts into the
