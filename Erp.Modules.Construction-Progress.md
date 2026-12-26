@@ -27,8 +27,14 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 | 6 | Monthly salary sheet, staff advances | Done (migration `AddSalarySheets` applied 2026-12-19; screens not tried in a browser) |
 | 7 | Reports and project dashboard (purchase summary with rates, consumption, balance, supplier dues, cost vs budget; project spending added 2026-12-21; staff advances and every staff payment in it 2026-12-22) | Done (no migration; screens not tried in a browser) |
 | 8 | Tests and documentation | Done: 49 Construction tests incl. an end-to-end test on real Accounting; standard roles; user guide `Erp.Modules.Construction-UserGuide.md` |
+| 9 | Material register: what each site received, written by the site incharge | Done (migration `AddMaterialRegister` applied on one computer 2026-12-26) |
 
 ## Known gaps
+- Material register: a record only. The office enters the goods receipt or direct purchase by hand from it and types the reference;
+  nothing is created from a register, and quantities are not compared with orders or receipts. A user with the role sees and enters
+  for every project. No photo of the challan. Material names not matching a product are kept as typed, so two spellings total apart.
+- HRM (most pages), CRM and Projects (TPM) check no permission: any signed-in user can open them, except a register-only user
+  (`RegisterOnlyFilter`). Since 2026-12-26 every page except login needs a signed-in user (`Program.cs`).
 - Project spending counts an order's price before VAT, and an order not linked to the project ("For project" on the order) counts
   only for what is received into the site store. Its total therefore differs from the material purchases report (received goods).
 - Reports (slice 7): supplier dues are not per project (suppliers are Accounting parties; the reports link to Accounting's
@@ -72,6 +78,22 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - Tests run on the EF in-memory database: no transactions, unique indexes or row versions, and searches are case-sensitive there.
 
 ## Change log (newest first)
+
+### 2026-12-26 (material register)
+- At the user's request, **Construction > Material register**: what a site received, one register per delivery (date, project, supplier,
+  challan, vehicle, notes, any number of materials with quantity, unit and remarks), as many a day as needed. Materials are chosen
+  from the product list (name and unit only, no prices) or typed. Number `MR-<year>-0001`.
+- Two lists with the same filter (dates with quick ranges, project, status, search): registers by date, and **Materials received**
+  (every material date by date, total per material and how much is not entered yet; prints).
+- It moves no stock and sends nothing to Accounting. The office enters the goods in Purchase & Inventory, then **marks the register as
+  entered** (optional reference); it is then locked until the mark is taken off. Before that the site can edit or cancel it.
+- Permissions `CON.MaterialRegister.View` / `.Manage` / `.MarkEntered`. New standard role **Site Incharge** (View, Manage), created on
+  start-up. Someone whose only permissions are the register's (and who is not Admin, HR or Manager) is kept to the register and their
+  own account pages by `RegisterOnlyFilter`, and the menu shows nothing else. Site Engineer and Project Manager get the permissions
+  only where the role is newly created. The Construction menu now hides links the user has no permission for.
+- Files: `MaterialRegister` entity, DTOs, service, `MaterialRegisterController`, five views; `RegisterOnlyFilter`; `_Sidebar.cshtml`.
+- Migration `AddMaterialRegister` (tables `con.MaterialRegister`, `con.MaterialRegisterLine`): applied on one computer 2026-12-26, still to apply on the other.
+  Tests: 6 new in `MaterialRegisterServiceTests`. Commit `379ebaf`.
 
 ### 2026-12-24 (site expense: copy to new expense)
 - At the user's request, to correct a posted expense without typing it all again: **Copy to new expense** on posted, reversed and
