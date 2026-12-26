@@ -1,0 +1,41 @@
+@model List<Erp.Modules.Construction.DTOs.MaterialRegisterListItemDto>
+@using Erp.Modules.Construction.DTOs
+@using Erp.Modules.Construction.Enums
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Material register";
+    var canManage = (await Auth.AuthorizeAsync(User, Erp.Modules.Construction.Security.ConstructionPermissions.RegisterManage)).Succeeded;
+    var f = (MaterialRegisterFilter)ViewBag.Filter;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-journal-check"></i></span><div><h1 class="page-title">Material register</h1><p class="page-subtitle text-muted">
+    What each site received, one register per delivery. It is a record only: stock changes when the goods are entered in Purchase &amp; Inventory.
+</p></div>
+    @if (canManage) { <div class="page-actions"><a class="btn btn-primary" asp-action="Create" asp-route-projectId="@f.ProjectId"><i class="bi bi-plus-lg"></i> New register</a></div> }
+</div>
+<partial name="_Alerts" />
+<partial name="_Filter" />
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Project</th><th>Supplier</th><th>Challan / vehicle</th><th>Materials</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var day in Model.GroupBy(r => r.ReceivedDate))
+    {
+        <tr class="table-light"><td colspan="6" class="fw-semibold">@day.Key.ToString("dddd, dd MMM yyyy") <span class="text-muted fw-normal">· @day.Count() register@(day.Count() == 1 ? "" : "s")</span></td></tr>
+        @foreach (var r in day)
+        {
+            <tr class="@(r.Status == MaterialRegisterStatus.Cancelled ? "row-muted" : "")">
+                <td class="doc-no"><a asp-action="Details" asp-route-id="@r.Id">@r.Number</a></td>
+                <td>@r.ProjectLabel</td>
+                <td>@r.SupplierName</td>
+                <td>@r.ChallanNo @if (r.VehicleNo != null) { <div class="small text-muted">@r.VehicleNo</div> }</td>
+                <td>@foreach (var l in r.Lines) { <div>@l.MaterialName: <b>@l.Quantity.ToString("#,0.###")</b> @l.Unit</div> }</td>
+                <td><partial name="_Status" model="r.Status" /> @if (r.EntryReference != null) { <div class="small text-muted">@r.EntryReference</div> }</td>
+            </tr>
+        }
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="empty-state"><i class="bi bi-journal-check"></i>No material register found.</td></tr> }
+    </tbody>
+</table>
+</div>
+@if (Model.Count == Erp.Modules.Construction.Services.MaterialRegisterService.ListLimit) { <p class="text-muted small">Only the newest @Model.Count are shown. Choose dates to see older ones.</p> }

@@ -15,5 +15,6 @@ namespace Erp.Modules.Construction.Repositories
         IGenericRepository<ConstructionSetting> ConstructionSettings { get; }
         IGenericRepository<SalarySheet> SalarySheets { get; }
         IGenericRepository<StaffAdvance> StaffAdvances { get; }
+        IGenericRepository<MaterialRegister> MaterialRegisters { get; }
     }
 }

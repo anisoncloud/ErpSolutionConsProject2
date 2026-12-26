@@ -1,0 +1,97 @@
+@model Erp.Modules.Construction.DTOs.MaterialRegisterEditDto
+@using Erp.Modules.Construction.DTOs
+@{
+    Layout = "_Layout";
+    var isEdit = Model.Id != 0;
+    ViewData["Title"] = isEdit ? "Edit register " + Model.Number : "New material register";
+    var o = (MaterialRegisterFormOptions)ViewBag.Options;
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1><p class="page-subtitle text-muted">
+    Write one register for each delivery (one challan or truck). A day can have as many as needed.
+</p></div></div>
+<partial name="_Alerts" />
+<form method="post" asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@(isEdit ? Model.Id : null)" class="row g-3" style="max-width:72rem" id="regForm" autocomplete="off">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Number" value="@Model.Number" />
+    <div class="col-md-3"><label class="form-label" for="ReceivedDate">Date received</label><input id="ReceivedDate" name="ReceivedDate" type="date" value="@Model.ReceivedDate.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" required /></div>
+    <div class="col-md-5">
+        <label class="form-label" for="ProjectId">Project (site)</label>
+        <select id="ProjectId" name="ProjectId" class="form-select">
+            <option value="0">-- choose --</option>
+            @foreach (var p in o.Projects) { <option value="@p.Id" selected="@(p.Id == Model.ProjectId)">@p.Code - @p.Name</option> }
+        </select>
+    </div>
+    <div class="col-md-4"><label class="form-label" for="SupplierName">Supplier</label><input id="SupplierName" name="SupplierName" value="@Model.SupplierName" class="form-control" maxlength="150" placeholder="Who sent it" /></div>
+    <div class="col-md-3"><label class="form-label" for="ChallanNo">Challan no.</label><input id="ChallanNo" name="ChallanNo" value="@Model.ChallanNo" class="form-control" maxlength="50" /></div>
+    <div class="col-md-3"><label class="form-label" for="VehicleNo">Vehicle no.</label><input id="VehicleNo" name="VehicleNo" value="@Model.VehicleNo" class="form-control" maxlength="50" /></div>
+    <div class="col-md-6"><label class="form-label" for="Notes">Notes</label><input id="Notes" name="Notes" value="@Model.Notes" class="form-control" maxlength="500" /></div>
+
+    <div class="col-12">
+        <div class="section-title"><i class="bi bi-box-arrow-in-down"></i> Materials received</div>
+        <div class="table-responsive">
+        <table class="table table-sm align-middle" id="lines">
+            <thead><tr><th style="min-width:14rem">Material</th><th style="width:8rem;min-width:6rem">Quantity</th><th style="width:8rem;min-width:6rem">Unit</th><th style="min-width:10rem">Remarks</th><th style="width:5.5rem"></th></tr></thead>
+            <tbody>
+            @for (var i = 0; i < Model.Lines.Count; i++)
+            {
+                var line = Model.Lines[i];
+                <tr>
+                    <td><input name="Lines[@i].MaterialName" value="@line.MaterialName" list="materials" class="form-control form-control-sm material" maxlength="200" placeholder="Choose or type" aria-label="Material" /></td>
+                    <td><input name="Lines[@i].Quantity" value="@(line.Quantity == 0 ? "" : line.Quantity.ToString("0.###"))" class="form-control form-control-sm text-end" inputmode="decimal" aria-label="Quantity" /></td>
+                    <td><input name="Lines[@i].Unit" value="@line.Unit" list="units" class="form-control form-control-sm unit" maxlength="20" aria-label="Unit" /></td>
+                    <td><input name="Lines[@i].Remarks" value="@line.Remarks" class="form-control form-control-sm" maxlength="300" placeholder="e.g. 3 bags torn" aria-label="Remarks" /></td>
+                    <td class="text-nowrap text-end">
+                        <button type="button" class="btn btn-sm btn-outline-success add-row" title="Add a row below"><i class="bi bi-plus-lg"></i></button>
+                        <button type="button" class="btn btn-sm btn-outline-danger remove-row" title="Remove this row"><i class="bi bi-dash-lg"></i></button>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        </div>
+        <div class="form-text">Choose a material from the list and its unit fills in. If it is not in the list (a tool, for example), type its name and unit.</div>
+        <datalist id="materials">@foreach (var m in o.Materials) { <option value="@m.Name" data-unit="@m.Unit"></option> }</datalist>
+        <datalist id="units">@foreach (var u in o.Materials.Select(m => m.Unit).Distinct().OrderBy(u => u)) { <option value="@u"></option> }</datalist>
+    </div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button>
+        @if (!isEdit) { <button class="btn btn-outline-primary" name="another" value="true"><i class="bi bi-plus-lg"></i> Save and write another</button> }
+        <a class="btn btn-outline-secondary" asp-action="@(isEdit ? "Details" : "Index")" asp-route-id="@(isEdit ? Model.Id : null)">Cancel</a>
+    </div>
+</form>
+@section Scripts {
+<script>
+(function () {
+    const tbody = document.querySelector('#lines tbody');
+    const units = new Map([...document.querySelectorAll('#materials option')].map(o => [o.value.toLowerCase(), o.dataset.unit]));
+    // Keep Lines[0..n-1] contiguous so model binding picks up every row.
+    function renumber() {
+        tbody.querySelectorAll('tr').forEach((tr, i) =>
+            tr.querySelectorAll('[name^="Lines["]').forEach(el => el.name = el.name.replace(/^Lines\[\d+\]/, 'Lines[' + i + ']')));
+    }
+    const clearRow = tr => tr.querySelectorAll('input').forEach(el => { el.value = ''; delete el.dataset.filled; });
+    tbody.addEventListener('click', e => {
+        const add = e.target.closest('.add-row'), remove = e.target.closest('.remove-row');
+        if (!add && !remove) return;
+        const tr = e.target.closest('tr');
+        if (add) {
+            const copy = tr.cloneNode(true);
+            clearRow(copy);
+            tr.after(copy);
+            copy.querySelector('.material').focus();
+        } else if (tbody.rows.length > 1) tr.remove();
+        else clearRow(tr);
+        renumber();
+    });
+    // Fill the unit of a known material, but never replace a unit the user typed.
+    tbody.addEventListener('input', e => {
+        if (e.target.matches('.unit')) { delete e.target.dataset.filled; return; }
+        if (!e.target.matches('.material')) return;
+        const unit = e.target.closest('tr').querySelector('.unit'), known = units.get(e.target.value.trim().toLowerCase());
+        if (unit.value && !unit.dataset.filled) return;
+        unit.value = known || '';
+        if (known) unit.dataset.filled = '1'; else delete unit.dataset.filled;
+    });
+})();
+</script>
+}

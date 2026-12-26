@@ -1,4 +1,6 @@
 @* The app's navigation: one group per module, the current module open, the current page marked. *@
+@using Erp.Web.Services
+@using C = Erp.Modules.Construction.Security.ConstructionPermissions
 @{
     var area = (ViewContext.RouteData.Values["area"] as string) ?? "";
     var controller = (ViewContext.RouteData.Values["controller"] as string) ?? "";
@@ -27,16 +29,17 @@
         }),
         new NavModule("Construction", "Construction", "bi-buildings", Prefixes: new[] { "CON." }, Links: new[]
         {
-            new NavLink("Projects", "Project", "Index", "bi-buildings"),
-            new NavLink("Reports", "Report", "Index", "bi-graph-up"),
-            new NavLink("Site expenses", "SiteExpense", "Index", "bi-cash-coin"),
-            new NavLink("Contractors", "Contractor", "Index", "bi-person-badge", Heading: "Contractors"),
-            new NavLink("Work orders", "WorkOrder", "Index", "bi-hammer"),
-            new NavLink("Bills and payments", "ContractorEntry", "Index", "bi-receipt"),
-            new NavLink("Salary sheets", "SalarySheet", "Index", "bi-people", Heading: "Staff"),
-            new NavLink("Staff advances", "StaffAdvance", "Index", "bi-wallet2"),
-            new NavLink("Expense heads", "ExpenseHead", "Index", "bi-tags", Heading: "Setup"),
-            new NavLink("Settings", "Settings", "Index", "bi-gear")
+            new NavLink("Projects", "Project", "Index", "bi-buildings", Need: C.ProjectView),
+            new NavLink("Reports", "Report", "Index", "bi-graph-up", Need: C.ProjectView),
+            new NavLink("Material register", "MaterialRegister", "Index", "bi-journal-check", Need: C.RegisterView),
+            new NavLink("Site expenses", "SiteExpense", "Index", "bi-cash-coin", Need: C.ExpenseView),
+            new NavLink("Contractors", "Contractor", "Index", "bi-person-badge", Heading: "Contractors", Need: C.ContractorView),
+            new NavLink("Work orders", "WorkOrder", "Index", "bi-hammer", Need: C.ContractorView),
+            new NavLink("Bills and payments", "ContractorEntry", "Index", "bi-receipt", Need: C.ContractorView),
+            new NavLink("Salary sheets", "SalarySheet", "Index", "bi-people", Heading: "Staff", Need: C.SalaryView),
+            new NavLink("Staff advances", "StaffAdvance", "Index", "bi-wallet2", Need: C.SalaryView),
+            new NavLink("Expense heads", "ExpenseHead", "Index", "bi-tags", Heading: "Setup", Need: C.ExpenseView),
+            new NavLink("Settings", "Settings", "Index", "bi-gear", Need: C.SetupManage)
         }),
         new NavModule("PurchaseInventory", "Purchase & Inventory", "bi-box-seam", Prefixes: new[] { "PI." }, Links: new[]
         {
@@ -118,6 +121,12 @@
     var permissions = User.FindAll("permission").Select(c => c.Value).ToList();
     modules = modules.Where(m => m.Prefixes is null || permissions.Any(p => m.Prefixes.Any(x => p.StartsWith(x, StringComparison.Ordinal)))).ToArray();
 
+    // A link that names the permission its page needs is shown only to those who hold it.
+    modules = modules.Select(m => m with { Links = m.Links.Where(l => l.Need is null || permissions.Contains(l.Need)).ToArray() }).ToArray();
+    // Someone who only keeps the material register is not shown the modules without permissions either (RegisterOnlyFilter closes them).
+    var registerOnly = User.IsRegisterOnly();
+    if (registerOnly) modules = modules.Where(m => m.Prefixes is not null).ToArray();
+
     // The current page: the link of this controller and action (and route value) if there is one, else the controller's first link.
     NavLink? Current(NavModule m)
     {
@@ -130,9 +139,12 @@
     }
 }
 <nav class="sidebar-nav">
+    @if (!registerOnly)
+    {
     <a class="sidebar-link @(area == "" && controller == "Home" ? "active" : "")" asp-area="" asp-controller="Home" asp-action="Index">
         <i class="bi bi-grid-1x2"></i><span>Home</span>
     </a>
+    }
     @foreach (var m in modules)
     {
         var current = Current(m);
@@ -160,7 +172,7 @@
 
 @functions {
     public record NavLink(string Text, string Controller, string Action, string Icon, string? Heading = null, bool NewTab = false,
-        (string Key, string Value)? Route = null);
+        (string Key, string Value)? Route = null, string? Need = null);
 
     public record NavModule(string Area, string Title, string Icon, string[]? Prefixes, NavLink[] Links);
 }

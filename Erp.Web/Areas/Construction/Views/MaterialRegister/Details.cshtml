@@ -1,0 +1,72 @@
+@model Erp.Modules.Construction.DTOs.MaterialRegisterDetailsDto
+@using Erp.Modules.Construction.Enums
+@using Erp.Modules.Construction.Security
+@inject Microsoft.AspNetCore.Authorization.IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+    var canManage = (await Auth.AuthorizeAsync(User, ConstructionPermissions.RegisterManage)).Succeeded;
+    var canMark = (await Auth.AuthorizeAsync(User, ConstructionPermissions.RegisterMarkEntered)).Succeeded;
+    var open = Model.Status == MaterialRegisterStatus.Received;
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2 doc-head">
+    <h5 class="mb-0">Material register @Model.Number <partial name="_Status" model="Model.Status" /></h5>
+    <div class="ms-auto d-flex flex-wrap gap-2 d-print-none">
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Index">Back</a>
+        <button class="btn btn-outline-primary btn-sm" onclick="window.print()">Print</button>
+        @if (canManage && open) { <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a> }
+        @if (canManage) { <a class="btn btn-primary btn-sm" asp-action="Create" asp-route-projectId="@Model.ProjectId" asp-route-date="@Model.ReceivedDate.ToString("yyyy-MM-dd")"><i class="bi bi-plus-lg"></i> Another for this day</a> }
+    </div>
+</div>
+<partial name="_Alerts" />
+
+<dl class="row" style="max-width:56rem">
+    <dt class="col-sm-3">Date received</dt><dd class="col-sm-9">@Model.ReceivedDate.ToString("dd MMM yyyy")</dd>
+    <dt class="col-sm-3">Project</dt><dd class="col-sm-9">@Model.ProjectLabel</dd>
+    @if (Model.SupplierName != null) { <dt class="col-sm-3">Supplier</dt><dd class="col-sm-9">@Model.SupplierName</dd> }
+    @if (Model.ChallanNo != null) { <dt class="col-sm-3">Challan no.</dt><dd class="col-sm-9">@Model.ChallanNo</dd> }
+    @if (Model.VehicleNo != null) { <dt class="col-sm-3">Vehicle no.</dt><dd class="col-sm-9">@Model.VehicleNo</dd> }
+    @if (Model.Notes != null) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
+    <dt class="col-sm-3">Written by</dt><dd class="col-sm-9">@Model.CreatedBy (@DateTime.SpecifyKind(Model.CreatedAt, DateTimeKind.Utc).ToLocalTime().ToString("dd MMM yyyy, h:mm tt"))</dd>
+    @if (Model.Status == MaterialRegisterStatus.Entered)
+    {
+        <dt class="col-sm-3">Entered in the system</dt>
+        <dd class="col-sm-9">@(Model.EntryReference is null ? "" : Model.EntryReference + ", ")by @Model.EnteredBy @if (Model.EnteredAt is DateTime at) { <text>(@DateTime.SpecifyKind(at, DateTimeKind.Utc).ToLocalTime().ToString("dd MMM yyyy"))</text> }</dd>
+    }
+    @if (Model.CancelReason != null) { <dt class="col-sm-3">Cancelled because</dt><dd class="col-sm-9">@Model.CancelReason</dd> }
+</dl>
+
+<table class="table table-sm align-middle" style="max-width:56rem">
+    <thead><tr><th style="width:3rem">#</th><th>Material</th><th class="text-end">Quantity</th><th>Unit</th><th>Remarks</th></tr></thead>
+    <tbody>
+    @for (var i = 0; i < Model.Lines.Count; i++)
+    {
+        var l = Model.Lines[i];
+        <tr><td>@(i + 1)</td><td>@l.MaterialName</td><td class="text-end">@l.Quantity.ToString("#,0.###")</td><td>@l.Unit</td><td>@l.Remarks</td></tr>
+    }
+    </tbody>
+</table>
+
+@if (canMark && open)
+{
+    <form asp-action="MarkEntered" method="post" class="d-flex gap-2 mt-3 d-print-none" style="max-width:36rem">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reference" class="form-control form-control-sm" maxlength="100" placeholder="Goods receipt or purchase no. (optional)" aria-label="Goods receipt or purchase number" />
+        <button class="btn btn-success btn-sm text-nowrap"><i class="bi bi-check2-all"></i> Mark as entered</button>
+    </form>
+    <div class="form-text d-print-none">First enter these goods in Purchase &amp; Inventory (goods receipt or direct purchase), then mark this register so it is not entered twice.</div>
+}
+@if (canMark && Model.Status == MaterialRegisterStatus.Entered)
+{
+    <form asp-action="UndoEntered" method="post" class="mt-3 d-print-none" onsubmit="return confirm('Take the entered mark off? The site can then change this register.')">
+        <input type="hidden" name="id" value="@Model.Id" /><button class="btn btn-outline-secondary btn-sm">Take the entered mark off</button>
+    </form>
+}
+@if (canManage && open)
+{
+    <form asp-action="Cancel" method="post" class="d-flex gap-2 mt-3 d-print-none" style="max-width:36rem" onsubmit="return confirm('Cancel this register?')">
+        <input type="hidden" name="id" value="@Model.Id" />
+        <input name="reason" class="form-control form-control-sm" maxlength="300" placeholder="Reason for cancelling" aria-label="Reason for cancelling" />
+        <button class="btn btn-outline-danger btn-sm text-nowrap">Cancel register</button>
+    </form>
+}

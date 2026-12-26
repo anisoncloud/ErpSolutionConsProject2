@@ -30,10 +30,29 @@ namespace Erp.Modules.Construction.Security
         /// <summary>Posting sheets and advances (sends their journals to Accounting) and reversing them.</summary>
         public const string SalaryPost = "CON.Salary.Post";
 
+        /// <summary>The material register: what each site received. On its own it opens that section and nothing else (<see cref="IsRegisterOnly"/>).</summary>
+        public const string RegisterView = "CON.MaterialRegister.View";
+        /// <summary>Writing, correcting and cancelling registers (the site).</summary>
+        public const string RegisterManage = "CON.MaterialRegister.Manage";
+        /// <summary>Marking a register as entered in the system, and taking the mark off (the office).</summary>
+        public const string RegisterMarkEntered = "CON.MaterialRegister.MarkEntered";
+
+        /// <summary>True for someone whose only permissions are the material register's: they are kept to that section of the app.</summary>
+        public static bool IsRegisterOnly(IEnumerable<string> permissions)
+        {
+            var any = false;
+            foreach (var p in permissions)
+            {
+                if (!p.StartsWith("CON.MaterialRegister.", StringComparison.Ordinal)) return false;
+                any = true;
+            }
+            return any;
+        }
+
         public static readonly IReadOnlyList<string> All = new[]
         {
             ProjectView, ProjectManage, ExpenseView, ExpenseManage, ExpensePost, SetupManage, ContractorView, ContractorManage, ContractorPost,
-            SalaryView, SalaryManage, SalaryPost
+            SalaryView, SalaryManage, SalaryPost, RegisterView, RegisterManage, RegisterMarkEntered
         };
     }
 }

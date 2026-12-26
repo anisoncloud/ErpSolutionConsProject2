@@ -16,7 +16,9 @@ namespace Erp.Modules.Construction.Data
         IEntityTypeConfiguration<ConstructionSetting>,
         IEntityTypeConfiguration<SalarySheet>,
         IEntityTypeConfiguration<SalarySheetLine>,
-        IEntityTypeConfiguration<StaffAdvance>
+        IEntityTypeConfiguration<StaffAdvance>,
+        IEntityTypeConfiguration<MaterialRegister>,
+        IEntityTypeConfiguration<MaterialRegisterLine>
     {
         public const string Schema = "con";
 
@@ -83,6 +85,41 @@ namespace Erp.Modules.Construction.Data
             b.Property(x => x.UpdatedBy).HasMaxLength(256);
             b.HasIndex(x => x.ExpenseHeadId);
             b.HasOne<ExpenseHead>().WithMany().HasForeignKey(x => x.ExpenseHeadId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<MaterialRegister> b)
+        {
+            b.ToTable("MaterialRegister", Schema);
+            b.Property(x => x.Number).HasMaxLength(30).IsRequired();
+            b.Property(x => x.SupplierName).HasMaxLength(150);
+            b.Property(x => x.ChallanNo).HasMaxLength(50);
+            b.Property(x => x.VehicleNo).HasMaxLength(50);
+            b.Property(x => x.Notes).HasMaxLength(500);
+            b.Property(x => x.EntryReference).HasMaxLength(100);
+            b.Property(x => x.EnteredBy).HasMaxLength(256);
+            b.Property(x => x.CancelReason).HasMaxLength(300);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.Property(x => x.Status).HasConversion<int>();
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasIndex(x => x.Number).IsUnique();
+            b.HasIndex(x => new { x.ProjectId, x.ReceivedDate });
+            b.HasIndex(x => x.ReceivedDate);
+            b.HasOne<Project>().WithMany().HasForeignKey(x => x.ProjectId).OnDelete(DeleteBehavior.Restrict);
+            b.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.RegisterId).OnDelete(DeleteBehavior.Cascade);
+            b.Navigation(x => x.Lines).UsePropertyAccessMode(PropertyAccessMode.Field);
+        }
+
+        public void Configure(EntityTypeBuilder<MaterialRegisterLine> b)
+        {
+            b.ToTable("MaterialRegisterLine", Schema, t => t.HasCheckConstraint("CK_MaterialRegisterLine_Quantity", "[Quantity] > 0"));
+            b.Property(x => x.MaterialName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.Quantity).HasPrecision(18, 3);
+            b.Property(x => x.Unit).HasMaxLength(20).IsRequired();
+            b.Property(x => x.Remarks).HasMaxLength(300);
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.HasIndex(x => x.ProductId);
         }
 
         public void Configure(EntityTypeBuilder<ConstructionSequence> b)

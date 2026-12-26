@@ -18,6 +18,9 @@ namespace Erp.Modules.Construction.Enums
 
     public enum ContractorTransactionStatus { Draft = 1, Posted = 2, Cancelled = 3, Reversed = 4 }
 
+    /// <summary>Received: written on site. Entered: the office has entered the goods in the system.</summary>
+    public enum MaterialRegisterStatus { Received = 1, Entered = 2, Cancelled = 3 }
+
     /// <summary>Salary sheets and staff advances.</summary>
     public enum SalarySheetStatus { Draft = 1, Posted = 2, Cancelled = 3, Reversed = 4 }
 }

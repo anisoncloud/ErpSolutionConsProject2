@@ -24,7 +24,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // A user given a temporary password must change it before using anything else.
-builder.Services.AddControllersWithViews(options => options.Filters.Add<Erp.Web.Services.MustChangePasswordFilter>());
+// Someone who only keeps the material register (Site Incharge) is held to that section.
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add<Erp.Web.Services.MustChangePasswordFilter>();
+    options.Filters.Add<Erp.Web.Services.RegisterOnlyFilter>();
+});
 
 
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -157,6 +162,8 @@ builder.Services.AddScoped<Erp.Modules.Construction.Services.IContractorService,
 // Salary sheets and staff advances; people come from HRM through IEmployeeLookup.
 builder.Services.AddScoped<Erp.Core.Contracts.Hrm.IEmployeeLookup, Erp.Modules.HRM.Services.EmployeeLookup>();
 builder.Services.AddScoped<Erp.Modules.Construction.Services.ISalaryService, Erp.Modules.Construction.Services.SalaryService>();
+// Material register: what each site received, written by the site incharge (product names from IProductCatalogQuery).
+builder.Services.AddScoped<Erp.Modules.Construction.Services.IMaterialRegisterService, Erp.Modules.Construction.Services.MaterialRegisterService>();
 // Reports: material figures from Purchase & Inventory through IProjectMaterialReport.
 builder.Services.AddScoped<Erp.Core.Contracts.Inventory.IProjectMaterialReport, Erp.Modules.PurchaseInventory.Services.ProjectMaterialReport>();
 builder.Services.AddScoped<Erp.Modules.Construction.Services.IProjectReportService, Erp.Modules.Construction.Services.ProjectReportService>();

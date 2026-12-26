@@ -1,0 +1,51 @@
+@* Tabs and filter shared by the register list and the received materials list; the filter carries over between them. *@
+@using Erp.Core.Contracts.Construction
+@using Erp.Modules.Construction.DTOs
+@using Erp.Modules.Construction.Enums
+@{
+    var f = (MaterialRegisterFilter)ViewBag.Filter;
+    var projects = (IReadOnlyList<ProjectLookupDto>)ViewBag.Projects;
+    var action = (string)ViewContext.RouteData.Values["action"]!;
+    var items = string.Equals(action, "Items", StringComparison.OrdinalIgnoreCase);
+    var today = DateTime.Today;
+    Dictionary<string, string?> Route(DateTime? from, DateTime? to) => new()
+    {
+        ["projectId"] = f.ProjectId?.ToString(), ["status"] = f.Status?.ToString(), ["term"] = f.Term,
+        ["from"] = from?.ToString("yyyy-MM-dd"), ["to"] = to?.ToString("yyyy-MM-dd")
+    };
+    var ranges = new (string Text, DateTime? From, DateTime? To)[]
+    {
+        ("Today", today, today), ("Yesterday", today.AddDays(-1), today.AddDays(-1)), ("Last 7 days", today.AddDays(-6), today),
+        ("This month", new DateTime(today.Year, today.Month, 1), today), ("All dates", null, null)
+    };
+}
+<ul class="nav nav-tabs mb-3 d-print-none">
+    <li class="nav-item"><a class="nav-link @(items ? "" : "active")" asp-action="Index" asp-all-route-data="Route(f.From, f.To)">Registers</a></li>
+    <li class="nav-item"><a class="nav-link @(items ? "active" : "")" asp-action="Items" asp-all-route-data="Route(f.From, f.To)">Materials received</a></li>
+</ul>
+<form method="get" class="filter-bar d-print-none">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@f.Term" class="form-control" placeholder="Material, supplier, challan, vehicle, number" /></div>
+    <div class="col-md-2">
+        <select name="projectId" class="form-select">
+            <option value="">All projects</option>
+            @foreach (var p in projects) { <option value="@p.Id" selected="@(p.Id == f.ProjectId)">@p.Code - @p.Name</option> }
+        </select>
+    </div>
+    <div class="col-md-2">
+        <select name="status" class="form-select">
+            <option value="">@(items ? "All but cancelled" : "Every status")</option>
+            <option value="Received" selected="@(f.Status == MaterialRegisterStatus.Received)">Not entered yet</option>
+            <option value="Entered" selected="@(f.Status == MaterialRegisterStatus.Entered)">Entered</option>
+            <option value="Cancelled" selected="@(f.Status == MaterialRegisterStatus.Cancelled)">Cancelled</option>
+        </select>
+    </div>
+    <div class="col-auto"><input type="date" name="from" value="@(f.From?.ToString("yyyy-MM-dd"))" class="form-control" title="From" aria-label="From" /></div>
+    <div class="col-auto"><input type="date" name="to" value="@(f.To?.ToString("yyyy-MM-dd"))" class="form-control" title="To" aria-label="To" /></div>
+    <div class="col-auto"><button class="btn btn-outline-secondary">Search</button></div>
+</form>
+<div class="d-flex flex-wrap gap-2 mb-3 d-print-none">
+    @foreach (var r in ranges)
+    {
+        <a class="btn btn-sm @(f.From == r.From && f.To == r.To ? "btn-secondary" : "btn-outline-secondary")" asp-action="@action" asp-all-route-data="Route(r.From, r.To)">@r.Text</a>
+    }
+</div>

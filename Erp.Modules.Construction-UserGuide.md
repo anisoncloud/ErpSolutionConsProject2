@@ -16,6 +16,7 @@ in Accounting as usual.
 
 | Role | Can do |
 |---|---|
+| **Site Incharge** | Writes the **material register** (what the site received) and sees nothing else in the system: no prices, stock, expenses or other modules. |
 | **Site Engineer** | Enter drafts: site expenses, contractor bills and payments, salary sheets and advances, material issues and site purchases. Sees projects and stock. Cannot post. |
 | **Project Manager** | Everything the engineer does, plus: create and edit projects, construction setup, and post all of the above. Holds Accounting's *Voucher.Create*, which posting needs. |
 | **Accountant / Finance Manager** | Approve and post the draft journals in Accounting; pay suppliers. |
@@ -44,6 +45,7 @@ budget. Saving creates the project's site store.
 
 | What happened | Where to enter it |
 |---|---|
+| Materials arrived at the site | The site incharge writes it in Construction > **Material register**, one register per delivery. See *Material register* below. |
 | Bought materials from a supplier, or from a shop for cash | Purchase & Inventory > **Direct purchases**. Choose the project; the store fills in. With no supplier, write the shop's name. Enter trucks, vehicle number and challan if you have them (for example 3 trucks = 1,200 CFT of sand). |
 | A big order through a purchase order | The normal PO and goods receipt, received into the project's site store. |
 | Materials taken from the store for work | Purchase & Inventory > **Issues**. Choose the project and write the work area (for example "3rd floor slab"). It is valued at the average cost. |
@@ -54,6 +56,18 @@ budget. Saving creates the project's site store.
 | Money given to staff in advance | Construction > **Staff advances**. |
 
 After entering, the Project Manager opens the draft and **posts** it.
+
+## Material register
+
+1. **On site:** Construction > **Material register** > **New register**. Date, project, supplier, challan and vehicle number, then each
+   material with its quantity and unit. Choose from the list, or type a tool or item that is not in it. **Save and write another**
+   keeps the date and project for the next delivery. A register can be edited or cancelled until the office has entered it.
+2. **Checking:** the **Registers** tab lists them by date. The **Materials received** tab lists every material date by date with the
+   total of each. Both filter by dates, project, status and search.
+3. **In the office:** filter by **Not entered yet**, enter the goods in Purchase & Inventory (goods receipt or direct purchase) as
+   usual, then open the register and click **Mark as entered** with the document number. The register itself does not change stock.
+
+To give someone this section only: Administration > Users, and give the login the role **Site Incharge** and no other role with permissions.
 
 ## Every month
 

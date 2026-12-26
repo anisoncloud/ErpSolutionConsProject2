@@ -1,0 +1,8 @@
+@model Erp.Modules.Construction.Enums.MaterialRegisterStatus
+@using Erp.Modules.Construction.Enums
+@switch (Model)
+{
+    case MaterialRegisterStatus.Entered: <span class="badge text-bg-success">Entered</span> break;
+    case MaterialRegisterStatus.Cancelled: <span class="badge text-bg-dark">Cancelled</span> break;
+    default: <span class="badge text-bg-warning">Not entered yet</span> break;
+}

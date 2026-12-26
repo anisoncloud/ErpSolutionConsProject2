@@ -1,0 +1,64 @@
+@model Erp.Modules.Construction.DTOs.MaterialReceivedDto
+@using Erp.Core.Contracts.Construction
+@using Erp.Modules.Construction.DTOs
+@using Erp.Modules.Construction.Enums
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Materials received";
+    var f = (MaterialRegisterFilter)ViewBag.Filter;
+    var project = ((IReadOnlyList<ProjectLookupDto>)ViewBag.Projects).FirstOrDefault(p => p.Id == f.ProjectId);
+    var dates = (f.From, f.To) switch
+    {
+        ({ } a, { } b) when a.Date == b.Date => a.ToString("dd MMM yyyy"),
+        ({ } a, { } b) => $"{a:dd MMM yyyy} to {b:dd MMM yyyy}",
+        ({ } a, null) => $"from {a:dd MMM yyyy}",
+        (null, { } b) => $"up to {b:dd MMM yyyy}",
+        _ => "all dates"
+    };
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-list-check"></i></span><div><h1 class="page-title">Materials received</h1><p class="page-subtitle text-muted">
+    @(project is null ? "All projects" : project.Code + " - " + project.Name), @dates.
+</p></div>
+    <div class="page-actions d-print-none"><button class="btn btn-outline-primary" onclick="window.print()"><i class="bi bi-printer"></i> Print</button></div>
+</div>
+<partial name="_Filter" />
+@if (Model.Rows.Count == 0)
+{
+    <div class="empty-state"><i class="bi bi-list-check"></i>No material received for this filter.</div>
+}
+else
+{
+    <div class="section-title">Total of each material</div>
+    <div class="table-responsive">
+    <table class="table table-sm align-middle" style="max-width:48rem">
+        <thead><tr><th>Material</th><th class="text-end">Received</th><th>Unit</th><th class="text-end">Not entered yet</th><th class="text-end">Deliveries</th></tr></thead>
+        <tbody>
+        @foreach (var t in Model.Totals)
+        {
+            <tr><td>@t.MaterialName</td><td class="text-end fw-semibold">@t.Quantity.ToString("#,0.###")</td><td>@t.Unit</td>
+                <td class="text-end">@(t.NotEntered == 0 ? "-" : t.NotEntered.ToString("#,0.###"))</td><td class="text-end">@t.Deliveries</td></tr>
+        }
+        </tbody>
+    </table>
+    </div>
+    <div class="section-title mt-4">Date by date</div>
+    <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle">
+        <thead><tr><th>Material</th><th class="text-end">Quantity</th><th>Unit</th><th>Project</th><th>Supplier</th><th>Challan</th><th>Register</th><th>Remarks</th><th>Status</th></tr></thead>
+        <tbody>
+        @foreach (var day in Model.Rows.GroupBy(r => r.ReceivedDate))
+        {
+            <tr class="table-light"><td colspan="9" class="fw-semibold">@day.Key.ToString("dddd, dd MMM yyyy")</td></tr>
+            @foreach (var r in day)
+            {
+                <tr class="@(r.Status == MaterialRegisterStatus.Cancelled ? "row-muted" : "")">
+                    <td>@r.MaterialName</td><td class="text-end">@r.Quantity.ToString("#,0.###")</td><td>@r.Unit</td><td>@r.ProjectLabel</td>
+                    <td>@r.SupplierName</td><td>@r.ChallanNo</td><td class="doc-no"><a asp-action="Details" asp-route-id="@r.RegisterId">@r.Number</a></td>
+                    <td>@r.Remarks</td><td><partial name="_Status" model="r.Status" /></td>
+                </tr>
+            }
+        }
+        </tbody>
+    </table>
+    </div>
+}
