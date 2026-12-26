@@ -39,14 +39,14 @@ namespace Erp.Web.Controllers
             return details is null ? Challenge() : View(details);
         }
 
-        [HttpGet]
+        [AllowAnonymous, HttpGet]
         public IActionResult Login(string? returnUrl = null)
         {
             ViewData["ReturnUrl"] = returnUrl;
             return View(new LoginViewModel());
         }
 
-        [HttpPost]
+        [AllowAnonymous, HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Login(LoginViewModel model, string? returnUrl = null)
         {
@@ -85,7 +85,7 @@ namespace Erp.Web.Controllers
             return View(model);
         }
 
-        [HttpPost]
+        [AllowAnonymous, HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
@@ -134,7 +134,7 @@ namespace Erp.Web.Controllers
             return !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction(nameof(Index));
         }
 
-        [HttpGet]
+        [AllowAnonymous, HttpGet]
         public IActionResult AccessDenied() => View();
     }
 }

@@ -6,7 +6,10 @@ using Erp.Infrastructure.Identity;
 using Erp.Infrastructure.Security;
 using Erp.Infrastructure.Seed;
 using Erp.Modules.Accounting.Security;
+using Erp.Modules.HRM.DTOs;
 using Erp.Modules.HRM.Entities;
+using Erp.Modules.HRM.MappingDto;
+using Erp.Modules.HRM.Services;
 using Erp.Modules.PurchaseInventory.Security;
 using Erp.Modules.Sales.Security;
 using Microsoft.AspNetCore.Identity;
@@ -289,6 +292,60 @@ namespace Erp.Infrastructure.Tests
             await Admin.SetRolesAsync(user.UserId, Array.Empty<string>(), AsAdmin);
             await Admin.DeleteRoleAsync(id, AsAdmin);
             Assert.False(await Roles.RoleExistsAsync("Late shift"));
+        }
+
+        private async Task<(bool Success, string? Error)> EditAsync(int id, Action<EmployeeUpdateDto> change)
+        {
+            var e = await Get<AppDbContext>().Set<Employee>().AsNoTracking().FirstAsync(x => x.Id == id);
+            var dto = e.ToEditViewModel().ToUpdateDto("admin@erp.com");
+            change(dto);
+            return await new EmployeeService(new UnitOfWork(Get<AppDbContext>())).UpdateEmployeeAsync(dto);
+        }
+
+        [Fact]
+        public async Task Editing_an_employee_updates_their_login_and_the_sign_in_name_only_when_the_email_changed()
+        {
+            var user = await Admin.CreateFromEmployeeAsync(_cashierEmployee, "rina.login@acme.test", null, new[] { "Cashier" }, AsAdmin);
+
+            Assert.True((await EditAsync(_cashierEmployee, d => { d.FullName = "Rina Begum"; d.EmpManagerId = _managerEmployee; })).Success);
+            await Admin.SyncWithEmployeeAsync(_cashierEmployee, false, AsAdmin);
+            var login = (await Users.FindByIdAsync(user.UserId.ToString()))!;
+            Assert.Equal(("Rina Begum", "rina.login@acme.test"), (login.FullName, login.Email));
+
+            Assert.True((await EditAsync(_cashierEmployee, d => d.Email = "rina.new@acme.test")).Success);
+            await Admin.SyncWithEmployeeAsync(_cashierEmployee, true, AsAdmin);
+            Assert.Equal(user.UserId, (await Users.FindByNameAsync("rina.new@acme.test"))!.Id);
+            Assert.Contains(Get<AppDbContext>().Set<SecurityEvent>(), e => e.Type == SecurityEventTypes.EmailChanged);
+
+            Assert.True((await EditAsync(_cashierEmployee, d => d.Email = "admin@erp.com")).Success);
+            await Assert.ThrowsAsync<UserAdminException>(() => Admin.SyncWithEmployeeAsync(_cashierEmployee, true, AsAdmin));
+        }
+
+        [Fact]
+        public async Task Wrong_employee_changes_are_refused()
+        {
+            Assert.Contains("code already exists", (await EditAsync(_cashierEmployee, d => d.EmployeeCode = "E002")).Error);
+            Assert.Contains("own manager", (await EditAsync(_cashierEmployee, d => d.EmpManagerId = _cashierEmployee)).Error);
+            Assert.Contains("inactive", (await EditAsync(_cashierEmployee, d => d.EmpManagerId = _leftEmployee)).Error);
+            Assert.Contains("department does not exist", (await EditAsync(_cashierEmployee, d => d.DepartmentId = 999)).Error);
+            Assert.True((await EditAsync(_cashierEmployee, d => d.EmpManagerId = _managerEmployee)).Success);
+            Assert.Contains("reports to this employee", (await EditAsync(_managerEmployee, d => d.EmpManagerId = _cashierEmployee)).Error);
+
+            var db = Get<AppDbContext>();
+            (await db.Set<Department>().FirstAsync()).HeadEmployeeId = _managerEmployee;
+            await db.SaveChangesAsync();
+            Assert.Contains("head of Shop", (await EditAsync(_managerEmployee, d => d.IsActive = false)).Error);
+        }
+
+        [Fact]
+        public async Task Making_the_editor_or_the_last_admin_inactive_is_refused()
+        {
+            var user = await Admin.CreateFromEmployeeAsync(_managerEmployee, "karim@acme.test", null, new[] { StandardRoles.Admin }, AsAdmin);
+            Assert.True((await EditAsync(_managerEmployee, d => d.IsActive = false)).Success);
+            await Refused(() => Admin.SyncWithEmployeeAsync(_managerEmployee, false, new ActorInfo(user.UserId, "karim@acme.test", null)), "yourself");
+            await Admin.SyncWithEmployeeAsync(_managerEmployee, false, AsAdmin);   // another Admin remains
+            await Admin.SetActiveAsync(_adminId, false, new ActorInfo(user.UserId, "karim@acme.test", null));
+            await Refused(() => Admin.SyncWithEmployeeAsync(_managerEmployee, false, AsAdmin), "last active Admin");
         }
 
         [Fact]

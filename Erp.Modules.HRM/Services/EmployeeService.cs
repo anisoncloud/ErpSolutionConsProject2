@@ -92,9 +92,54 @@ namespace Erp.Modules.HRM.Services
             throw new NotImplementedException();
         }
 
-        public Task<(bool Success, string? Error)> UpdateEmployeeAsync(EmployeeUpdateDto dto)
+        public async Task<(bool Success, string? Error)> UpdateEmployeeAsync(EmployeeUpdateDto dto)
         {
-            throw new NotImplementedException();
+            var employee = await _uow.Employees.FirstOrDefaultAsync(e => e.Id == dto.Id && !e.IsDeleted);
+            if (employee is null) return (false, "The employee was not found.");
+
+            var code = dto.EmployeeCode.Trim();
+            if (await _uow.Employees.ExistsAsync(e => e.EmployeeCode == code && e.Id != dto.Id))
+                return (false, "Employee code already exists.");
+            if (!await _uow.Companies.ExistsAsync(c => c.Id == dto.CompanyId)) return (false, "Selected company does not exist.");
+            if (!await _uow.Departments.ExistsAsync(d => d.Id == dto.DepartmentId)) return (false, "Selected department does not exist.");
+            if (!await _uow.Designations.ExistsAsync(d => d.Id == dto.DesignationId)) return (false, "Selected designation does not exist.");
+
+            // A department's head must be an active member of it.
+            if ((dto.DepartmentId != employee.DepartmentId || (!dto.IsActive && employee.IsActive))
+                && await _uow.Departments.FirstOrDefaultAsync(d => d.HeadEmployeeId == dto.Id && !d.IsDeleted) is { } headed)
+                return (false, $"{employee.FullName} is the head of {headed.Name}. Choose another head for it first.");
+
+            if (dto.EmpManagerId is int managerId && managerId != employee.EmpManagerId)
+            {
+                if (managerId == dto.Id) return (false, "An employee cannot be their own manager.");
+                if (!await _uow.Employees.ExistsActiveAsync(managerId)) return (false, "Selected manager does not exist or is inactive.");
+                // Up the line from the new manager: meeting this employee would make a circle.
+                var seen = new HashSet<int>();
+                for (int? above = managerId; above is int id && seen.Add(id);)
+                {
+                    above = (await _uow.Employees.GetRefAsync(id))?.ManagerId;
+                    if (above == dto.Id) return (false, "The selected manager reports to this employee.");
+                }
+            }
+
+            employee.EmployeeCode = code;
+            employee.FullName = dto.FullName.Trim();
+            employee.Email = dto.Email.Trim();
+            employee.Phone = dto.Phone;
+            employee.CompanyId = dto.CompanyId;
+            employee.DepartmentId = dto.DepartmentId;
+            employee.DesignationId = dto.DesignationId;
+            employee.EmpManagerId = dto.EmpManagerId;
+            employee.Level = dto.Level;
+            employee.EmployeeType = dto.EmployeeType ?? employee.EmployeeType;
+            employee.DutyType = dto.DutyType ?? employee.DutyType;
+            employee.Gender = dto.Gender ?? employee.Gender;
+            employee.JoiningDate = dto.JoiningDate;
+            employee.IsActive = dto.IsActive;
+            employee.UpdatedBy = dto.UpdatedBy;
+            employee.UpdatedAt = DateTime.UtcNow;
+            await _uow.SaveChangesAsync();
+            return (true, null);
         }
         
     }

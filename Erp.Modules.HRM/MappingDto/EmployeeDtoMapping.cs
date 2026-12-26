@@ -27,17 +27,22 @@ namespace Erp.Modules.HRM.MappingDto
             return model.Select(x => x.ToDto()).ToList();
         }
 
-        public static EmployeeUpdateDto ToEditDto(this Employee model)
+        public static EmployeeEditViewModel ToEditViewModel(this Employee e) => new()
         {
-            return new()
-            {
-                Id = model.PublicId,
-                 DepartmentId= model.DepartmentId,
-                CompanyId = model.CompanyId,
-                DesignationId=model.DesignationId,
-                IsActive = model.IsActive
-            };
-        }
+            Id = e.Id, EmployeeCode = e.EmployeeCode, FullName = e.FullName, Email = e.Email, Phone = e.Phone, CompanyId = e.CompanyId,
+            DepartmentId = e.DepartmentId, DesignationId = e.DesignationId, EmpManagerId = e.EmpManagerId, Level = e.Level,
+            // 0 in the database means it was never recorded.
+            EmployeeType = Enum.IsDefined(e.EmployeeType) ? e.EmployeeType : null, DutyType = Enum.IsDefined(e.DutyType) ? e.DutyType : null,
+            Gender = Enum.IsDefined(e.Gender) ? e.Gender : null, JoiningDate = e.JoiningDate, IsActive = e.IsActive
+        };
+
+        public static EmployeeUpdateDto ToUpdateDto(this EmployeeEditViewModel m, string? updatedBy) => new()
+        {
+            Id = m.Id, EmployeeCode = m.EmployeeCode, FullName = m.FullName, Email = m.Email, Phone = m.Phone, CompanyId = m.CompanyId,
+            DepartmentId = m.DepartmentId, DesignationId = m.DesignationId, EmpManagerId = m.EmpManagerId, Level = m.Level,
+            EmployeeType = m.EmployeeType, DutyType = m.DutyType, Gender = m.Gender, JoiningDate = m.JoiningDate, IsActive = m.IsActive,
+            UpdatedBy = updatedBy
+        };
         public static EmployeeCreateDto ToCreateDto(this EmployeeFormViewModel empvm)
         {
             return new()

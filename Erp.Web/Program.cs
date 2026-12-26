@@ -230,13 +230,16 @@ app.UseAuthorization();
 
 app.MapStaticAssets();
 
+// Every page needs a signed-in user, unless it says [AllowAnonymous] (login, access denied, error). Static files stay open.
 app.MapControllerRoute(
     name: "areas",
-    pattern: "{area:exists}/{controller=Employee}/{action=Index}/{id?}");
+    pattern: "{area:exists}/{controller=Employee}/{action=Index}/{id?}")
+    .RequireAuthorization();
 
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
+    .RequireAuthorization()
     .WithStaticAssets();
 
 // IdentitySeeder Seed default roles/admin on startup. at fresh installation the software require a default user to create users.

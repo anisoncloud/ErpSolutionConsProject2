@@ -1,0 +1,105 @@
+@using Erp.Infrastructure.Identity
+@using Erp.Modules.HRM.Entities
+@using Erp.Modules.HRM.Enums
+@model Erp.Modules.HRM.ViewModels.EmployeeEditViewModel
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Edit employee";
+    var login = (UserDetails?)ViewBag.Login;
+    var canManageUsers = (bool)ViewBag.CanManageUsers;
+    var roles = (List<RoleListItem>)ViewBag.AllRoles;
+    var managers = (List<Employee>)ViewBag.Managers;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-person-gear"></i></span><div><h1 class="page-title">Edit employee</h1><p class="page-subtitle text-muted">@Model.FullName</p></div></div>
+
+<form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+    <div class="row g-4">
+        <div asp-validation-summary="All" class="text-danger"></div>
+        <div class="col-lg">
+            <div class="section-title mt-0"><i class="bi bi-building"></i> Placement</div>
+            <div class="mb-3">
+                <label asp-for="CompanyId" class="form-label"></label>
+                <select asp-for="CompanyId" class="form-select" asp-items="@(new SelectList(ViewBag.Companies, "Id", "Name"))"><option value="0">-- Select Company --</option></select>
+            </div>
+            <div class="mb-3">
+                <label asp-for="DepartmentId" class="form-label"></label>
+                <select asp-for="DepartmentId" class="form-select" asp-items="@(new SelectList(ViewBag.Departments, "Id", "Name"))"><option value="0">-- Select Department --</option></select>
+            </div>
+            <div class="mb-3">
+                <label asp-for="DesignationId" class="form-label"></label>
+                <select asp-for="DesignationId" class="form-select" asp-items="@(new SelectList(ViewBag.Designations, "Id", "Title"))"><option value="0">-- Select Designation --</option></select>
+            </div>
+            <div class="mb-3"><label asp-for="EmployeeCode" class="form-label"></label><input asp-for="EmployeeCode" class="form-control" /></div>
+            <div class="mb-3"><label asp-for="FullName" class="form-label"></label><input asp-for="FullName" class="form-control" /></div>
+            <div class="mb-3">
+                <label asp-for="Gender" class="form-label"></label>
+                <select asp-for="Gender" class="form-select" asp-items="Html.GetEnumSelectList<Gender>()"><option value="">-- Not recorded --</option></select>
+            </div>
+        </div>
+        <div class="col-lg">
+            <div class="section-title mt-0"><i class="bi bi-person-lines-fill"></i> Contact and reporting</div>
+            <div class="mb-3">
+                <label asp-for="Email" class="form-label"></label>
+                <input asp-for="Email" class="form-control" readonly="@(login is not null && !canManageUsers)" />
+                @if (login is not null) { <div class="form-text">@(canManageUsers ? "This is also the sign-in name: a change applies to the login too." : "This is the sign-in name. Only someone who manages users can change it.")</div> }
+            </div>
+            <div class="mb-3"><label asp-for="Phone" class="form-label"></label><input asp-for="Phone" class="form-control" /></div>
+            <div class="mb-3">
+                <label asp-for="EmpManagerId" class="form-label"></label>
+                <select asp-for="EmpManagerId" class="form-select">
+                    <option value="">-- No manager --</option>
+                    @foreach (var g in managers.GroupBy(m => m.Department?.Name ?? "No department").OrderBy(g => g.Key))
+                    {
+                        <optgroup label="@g.Key">
+                            @foreach (var m in g) { <option value="@m.Id">@m.FullName@(m.IsActive ? "" : " (inactive)")</option> }
+                        </optgroup>
+                    }
+                </select>
+            </div>
+            <div class="section-title"><i class="bi bi-briefcase"></i> Employment</div>
+            <div class="mb-3">
+                <label asp-for="EmployeeType" class="form-label"></label>
+                <select asp-for="EmployeeType" class="form-select" asp-items="Html.GetEnumSelectList<EmployeeType>()"><option value="">-- Not recorded --</option></select>
+            </div>
+            <div class="mb-3">
+                <label asp-for="DutyType" class="form-label"></label>
+                <select asp-for="DutyType" class="form-select" asp-items="Html.GetEnumSelectList<DutyType>()"><option value="">-- Not recorded --</option></select>
+            </div>
+            <div class="mb-3"><label asp-for="Level" class="form-label"></label><select asp-for="Level" class="form-select" asp-items="Html.GetEnumSelectList<EmployeeLevel>()"></select></div>
+            <div class="mb-3"><label asp-for="JoiningDate" class="form-label"></label><input asp-for="JoiningDate" class="form-control" type="date" /></div>
+            <div class="form-check mb-3">
+                <input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label"></label>
+                <div class="form-text">Untick when the employee leaves: they can no longer sign in, and their records are kept.</div>
+            </div>
+        </div>
+        <div class="col-lg">
+            <div class="section-title mt-0"><i class="bi bi-shield-lock"></i> User roles</div>
+            @if (login is null)
+            {
+                <p class="text-muted">This employee has no login, so there are no roles to set.</p>
+                @if (canManageUsers && Model.IsActive) { <a class="btn btn-sm btn-outline-primary" asp-area="Admin" asp-controller="Users" asp-action="Create" asp-route-employeeId="@Model.Id">Create a login</a> }
+            }
+            else if (canManageUsers)
+            {
+                foreach (var r in roles)
+                {
+                    <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" name="Roles" value="@r.Name" id="role-@r.Id" checked="@Model.Roles.Contains(r.Name, StringComparer.OrdinalIgnoreCase)" />
+                        <label class="form-check-label" for="role-@r.Id">@r.Name</label>
+                        @if (!string.IsNullOrEmpty(r.Description)) { <div class="form-text mt-0">@r.Description</div> }
+                    </div>
+                }
+                <div class="form-text">A change reaches a signed-in user within two minutes.</div>
+            }
+            else
+            {
+                <p>@(login.Roles.Count == 0 ? "No role" : string.Join(", ", login.Roles))</p>
+                <div class="form-text">Only someone who manages users can change roles.</div>
+            }
+        </div>
+    </div>
+    <div class="form-actions">
+        <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Save changes</button>
+        <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a>
+    </div>
+</form>

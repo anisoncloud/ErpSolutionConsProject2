@@ -1,12 +1,15 @@
 ﻿using Erp.Core.Identity;
 using Erp.Core.Interfaces;
+using Erp.Core.Security;
 using Erp.Infrastructure.Data;
+using Erp.Infrastructure.Identity;
 using Erp.Modules.HRM.DTOs;
 using Erp.Modules.HRM.Entities;
 using Erp.Modules.HRM.Enums;
 using Erp.Modules.HRM.MappingDto;
 using Erp.Modules.HRM.Services;
 using Erp.Modules.HRM.ViewModels;
+using Erp.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -27,6 +30,7 @@ namespace Erp.Web.Areas.HRM.Controllers
         private readonly ICompanyService _companyService;
         private readonly IDepartmentService _departmentSerive;
         private readonly IDesignationService _designationService;
+        private readonly IUserAdministrationService _userAdmin;
         public EmployeeController(AppDbContext db, 
             UserManager<ApplicationUser> userManager,
             RoleManager<ApplicationRole> roleManager,
@@ -34,6 +38,7 @@ namespace Erp.Web.Areas.HRM.Controllers
             ICompanyService companyService,
             IDepartmentService departmentService,
             IDesignationService designationService,
+            IUserAdministrationService userAdmin,
             IUnitOfWork uow
             )
         {
@@ -44,6 +49,7 @@ namespace Erp.Web.Areas.HRM.Controllers
             _companyService = companyService;
             _departmentSerive = departmentService;
             _designationService = designationService;
+            _userAdmin = userAdmin;
         }
 
         [Authorize]
@@ -107,7 +113,7 @@ namespace Erp.Web.Areas.HRM.Controllers
         }
 
         // Create Employee
-        [HttpGet]
+        [HttpGet, Authorize(Roles = "Admin,HR")]
         public async Task<IActionResult> Create()
         {
             var model = new EmployeeFormViewModel
@@ -118,7 +124,7 @@ namespace Erp.Web.Areas.HRM.Controllers
             return View(model);
         }
 
-        [HttpPost, ValidateAntiForgeryToken]
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,HR")]
         public async Task<IActionResult> Create(EmployeeFormViewModel model)
         {
             // blank / placeholder manager => null (avoids FK failure on 0)
@@ -203,6 +209,86 @@ namespace Erp.Web.Areas.HRM.Controllers
             await PopulateDropdows();
             return View(model);
         }
+
+        // Edit Employee, with the roles of their login
+        private bool CanManageUsers => User.HasClaim(AdminPermissions.ClaimType, AdminPermissions.UserManage);
+
+        [HttpGet, Authorize(Roles = "Admin,HR")]
+        public async Task<IActionResult> Edit(int id)
+        {
+            var employee = await _db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted);
+            if (employee is null) return NotFound();
+            var model = employee.ToEditViewModel();
+            await FillEditAsync(model, employee, readRoles: true);
+            return View(model);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,HR")]
+        public async Task<IActionResult> Edit(int id, EmployeeEditViewModel model)
+        {
+            model.Id = id;
+            model.Roles ??= new();
+            var saved = await _db.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted);
+            if (saved is null) return NotFound();
+            if (model.EmpManagerId is <= 0) model.EmpManagerId = null;
+            var emailChanged = !string.Equals(model.Email?.Trim(), saved.Email, StringComparison.OrdinalIgnoreCase);
+            if (saved.UserId is not null && !CanManageUsers && emailChanged)
+                ModelState.AddModelError(nameof(model.Email), "The email is the sign-in name: only someone who manages users can change it.");
+            if (!ModelState.IsValid) return await EditAgainAsync(model, saved);
+
+            // The employee, their login and its roles are saved together or not at all (one AppDbContext, one transaction).
+            IReadOnlyList<string> conflicts = Array.Empty<string>();
+            await using (var transaction = await _db.Database.BeginTransactionAsync())
+            {
+                try
+                {
+                    var actor = this.Actor();
+                    var (success, error) = await _employeeService.UpdateEmployeeAsync(model.ToUpdateDto(actor.Name));
+                    if (!success) throw new UserAdminException(error ?? "Could not save the employee.");
+                    await _userAdmin.SyncWithEmployeeAsync(id, emailChanged, actor);
+                    if (saved.UserId is Guid userId && CanManageUsers)
+                    {
+                        var held = (await _userAdmin.GetUserAsync(userId))?.Roles ?? new();
+                        if (!held.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(model.Roles))
+                        {
+                            if (model.Roles.Count == 0) throw new UserAdminException("Choose at least one role.");
+                            conflicts = await _userAdmin.SetRolesAsync(userId, model.Roles, actor);
+                        }
+                    }
+                    await transaction.CommitAsync();
+                }
+                catch (Exception ex) when (ex is UserAdminException or DbUpdateException)
+                {
+                    await transaction.RollbackAsync();
+                    _db.ChangeTracker.Clear();
+                    ModelState.AddModelError(string.Empty, ex is UserAdminException ? ex.Message
+                        : "Nothing was saved: the database refused the change. " + (ex.InnerException?.Message ?? ex.Message));
+                    return await EditAgainAsync(model, saved);
+                }
+            }
+            TempData["Success"] = "Employee saved.";
+            if (conflicts.Count > 0) TempData["Warning"] = $"This user now holds {conflicts.Count} risky combination(s) of duties; see Administration > Users.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        private async Task<IActionResult> EditAgainAsync(EmployeeEditViewModel model, Employee saved)
+        {
+            await FillEditAsync(model, saved, readRoles: false);
+            return View(nameof(Edit), model);
+        }
+
+        private async Task FillEditAsync(EmployeeEditViewModel model, Employee saved, bool readRoles)
+        {
+            await PopulateDropdows();
+            ViewBag.Managers = await _db.Employees.AsNoTracking().Include(e => e.Department)
+                .Where(e => e.Id != saved.Id && !e.IsDeleted && (e.IsActive || e.Id == saved.EmpManagerId)).OrderBy(e => e.FullName).ToListAsync();
+            var login = saved.UserId is Guid userId ? await _userAdmin.GetUserAsync(userId) : null;
+            ViewBag.Login = login;
+            ViewBag.CanManageUsers = CanManageUsers;
+            ViewBag.AllRoles = await _userAdmin.ListRolesAsync();
+            if (readRoles) model.Roles = login?.Roles.ToList() ?? new();
+        }
+
         private async Task<Employee?> GetCurrentEmployeeAsync()
         {
             var userId = _userManager.GetUserId(User);

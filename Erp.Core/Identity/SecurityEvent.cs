@@ -29,6 +29,8 @@
         public const string UserEnabled = "UserEnabled";
         public const string UserDisabled = "UserDisabled";
         public const string UserUnlocked = "UserUnlocked";
+        /// <summary>The email a user signs in with was changed.</summary>
+        public const string EmailChanged = "EmailChanged";
         public const string RolesChanged = "RolesChanged";
         public const string RoleCreated = "RoleCreated";
         public const string RoleUpdated = "RoleUpdated";
@@ -37,7 +39,7 @@
         public static readonly IReadOnlyList<string> All = new[]
         {
             SignIn, SignInFailed, SignInBlocked, LockedOut, SignOut, PasswordChanged, PasswordReset,
-            UserCreated, UserEnabled, UserDisabled, UserUnlocked, RolesChanged, RoleCreated, RoleUpdated, RoleDeleted
+            UserCreated, UserEnabled, UserDisabled, UserUnlocked, EmailChanged, RolesChanged, RoleCreated, RoleUpdated, RoleDeleted
         };
     }
 }

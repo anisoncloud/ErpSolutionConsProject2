@@ -18,6 +18,10 @@ namespace Erp.Infrastructure.Identity
         /// <summary>Returns the separation-of-duties warnings the user now has.</summary>
         Task<IReadOnlyList<string>> SetRolesAsync(Guid userId, IEnumerable<string> roles, ActorInfo actor);
         Task SetActiveAsync(Guid userId, bool active, ActorInfo actor);
+        /// <summary>Brings the login in line with its edited employee: name, code, department and company, and the
+        /// sign-in name when the employee's email was changed (a login may have had a different email on purpose).
+        /// Refuses when the employee was made inactive and that would shut out the editor or the last Admin.</summary>
+        Task SyncWithEmployeeAsync(int employeeId, bool changeSignInName, ActorInfo actor);
         Task UnlockAsync(Guid userId, ActorInfo actor);
         Task<PasswordResult> ResetPasswordAsync(Guid userId, string? password, ActorInfo actor);
 
@@ -265,6 +269,32 @@ namespace Erp.Infrastructure.Identity
             Check(await _users.UpdateAsync(user));
             await _users.UpdateSecurityStampAsync(user);   // ends their open sessions at the next check
             await _log.WriteAsync(active ? SecurityEventTypes.UserEnabled : SecurityEventTypes.UserDisabled, actor.Name, user.Email, ip: actor.Ip);
+        }
+
+        public async Task SyncWithEmployeeAsync(int employeeId, bool changeSignInName, ActorInfo actor)
+        {
+            var employee = await _db.Set<Employee>().AsNoTracking().FirstOrDefaultAsync(e => e.Id == employeeId)
+                           ?? throw new UserAdminException("The employee was not found.");
+            if (employee.UserId is not Guid userId) return;
+            var user = await UserAsync(userId);
+            if (!employee.IsActive)
+            {
+                if (user.Id == actor.Id) throw new UserAdminException("You cannot make yourself inactive: you could no longer sign in.");
+                if (await _users.IsInRoleAsync(user, StandardRoles.Admin) && await OtherActiveAdminsAsync(user.Id) == 0)
+                    throw new UserAdminException("This is the last active Admin: give another user the Admin role first.");
+            }
+            var oldEmail = user.Email;
+            var emailChanged = changeSignInName && !string.Equals(oldEmail, employee.Email, StringComparison.OrdinalIgnoreCase);
+            if (emailChanged) user.UserName = user.Email = employee.Email;
+            user.FullName = employee.FullName;
+            user.EmployeeCode = employee.EmployeeCode;
+            user.DepartmentId = employee.DepartmentId;
+            user.CompanyId = employee.CompanyId;
+            user.UpdatedAt = DateTime.UtcNow;
+            user.UpdatedBy = actor.Name;
+            Check(await _users.UpdateAsync(user));
+            if (emailChanged)
+                await _log.WriteAsync(SecurityEventTypes.EmailChanged, actor.Name, user.Email, details: $"Sign-in name was {oldEmail}.", ip: actor.Ip);
         }
 
         public async Task UnlockAsync(Guid userId, ActorInfo actor)
