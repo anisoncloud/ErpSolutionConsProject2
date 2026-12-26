@@ -1,3 +1,4 @@
+@using Erp.Core.Security
 @using Erp.Infrastructure.Identity
 @using Erp.Modules.HRM.Entities
 @using Erp.Modules.HRM.Enums
@@ -10,7 +11,12 @@
     var roles = (List<RoleListItem>)ViewBag.AllRoles;
     var managers = (List<Employee>)ViewBag.Managers;
 }
-<div class="page-header"><span class="page-icon"><i class="bi bi-person-gear"></i></span><div><h1 class="page-title">Edit employee</h1><p class="page-subtitle text-muted">@Model.FullName</p></div></div>
+<div class="page-header"><span class="page-icon"><i class="bi bi-person-gear"></i></span><div><h1 class="page-title">Edit employee</h1><p class="page-subtitle text-muted">@Model.FullName</p></div>
+    @if (login is not null && canManageUsers && User.HasClaim(AdminPermissions.ClaimType, AdminPermissions.UserView))
+    {
+        <div class="page-actions"><a class="btn btn-outline-secondary" asp-area="Admin" asp-controller="Users" asp-action="Details" asp-route-id="@login.Id" title="Reset the password, unlock, or disable the login"><i class="bi bi-key"></i> Login and password</a></div>
+    }
+</div>
 
 <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
     <div class="row g-4">
