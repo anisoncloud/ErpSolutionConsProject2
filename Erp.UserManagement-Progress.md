@@ -62,7 +62,7 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
 - New permissions `STK.*` and a standard role **Stakeholder** (only `STK.Portal.Own`). Finance Manager and Accountant get Stakeholders permissions in a new database; in an existing one tick them by hand.
 - `UserAdministrationService`: `CreateForStakeholderAsync` (a login for an outside person), `LinkStakeholderAsync` and `UnlinkStakeholderAsync` (an employee's existing login).
 - `RegisterOnlyFilter` became `SectionOnlyFilter`: it also holds an outside stakeholder to their own pages. Their login carries the claim `outside_stakeholder`, so taking the role away does not open HRM, CRM or Projects.
-- Migration `AddStakeholders`. Not committed yet.
+- Migration `AddStakeholders`. Commit `903f521`.
 
 ### 2026-12-22 (HRM employee and login made together or not at all)
 - `Erp.Web/Areas/HRM/Controllers/EmployeeController.Create`: the login, its role and the HRM employee are made in one
