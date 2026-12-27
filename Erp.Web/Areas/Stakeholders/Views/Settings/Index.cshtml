@@ -1,0 +1,27 @@
+@model StakeholderSettingsDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Stakeholder settings";
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-gear"></i></span><div><h1 class="page-title">Stakeholder settings</h1><p class="page-subtitle text-muted">The Accounting accounts that deposits and withdrawals use.</p></div></div>
+<partial name="_Alerts" />
+<form method="post" class="row g-3" style="max-width:48rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    @foreach (var (name, label, value, accounts, help) in new[] {
+        ("DepositAccount", "Stakeholder deposits (liability)", Model.DepositAccount, Model.Accounts, "What the business owes the stakeholders. Credited by a deposit, debited by a withdrawal. It must be a liability account."),
+        ("OpeningAccount", "Other side of opening balances (optional)", Model.OpeningAccount, Model.CashAccounts.Concat(Model.Accounts).ToList(), "Suggested on each opening balance and can be changed there. Ask your accountant which account to use for money that came in before the ERP.") })
+    {
+        <div class="col-12"><label class="form-label">@label</label>
+            @if (accounts.Count > 0)
+            {
+                <select name="@name" class="form-select"><option value="">-- not set --</option>
+                    @foreach (var a in accounts) { <option value="@a.Code" selected="@string.Equals(a.Code, value, StringComparison.OrdinalIgnoreCase)">@a.Code - @a.Name</option> }
+                    @if (!string.IsNullOrEmpty(value) && !accounts.Any(a => string.Equals(a.Code, value, StringComparison.OrdinalIgnoreCase))) { <option value="@value" selected>@value (cannot be used)</option> }
+                </select>
+            }
+            else { <input name="@name" value="@value" class="form-control" maxlength="50" /> }
+            <div class="form-text">@help</div></div>
+    }
+    <div class="col-12"><label class="form-label">Receipt heading</label><input name="ReceiptHeading" value="@Model.ReceiptHeading" class="form-control" maxlength="150" placeholder="Your business name" /><div class="form-text">Printed at the top of receipts.</div></div>
+    <div class="col-12 form-actions"><button class="btn btn-primary"><i class="bi bi-check2"></i> Save</button></div>
+</form>

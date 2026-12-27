@@ -1,6 +1,7 @@
 @* The app's navigation: one group per module, the current module open, the current page marked. *@
 @using Erp.Web.Services
 @using C = Erp.Modules.Construction.Security.ConstructionPermissions
+@using K = Erp.Modules.Stakeholders.Security.StakeholderPermissions
 @{
     var area = (ViewContext.RouteData.Values["area"] as string) ?? "";
     var controller = (ViewContext.RouteData.Values["controller"] as string) ?? "";
@@ -40,6 +41,13 @@
             new NavLink("Staff advances", "StaffAdvance", "Index", "bi-wallet2", Need: C.SalaryView),
             new NavLink("Expense heads", "ExpenseHead", "Index", "bi-tags", Heading: "Setup", Need: C.ExpenseView),
             new NavLink("Settings", "Settings", "Index", "bi-gear", Need: C.SetupManage)
+        }),
+        new NavModule("Stakeholders", "Stakeholders", "bi-piggy-bank", Prefixes: new[] { "STK." }, Links: new[]
+        {
+            new NavLink("My deposits", "My", "Index", "bi-wallet2", Need: K.PortalOwn),
+            new NavLink("Stakeholders", "Stakeholder", "Index", "bi-people", Need: K.StakeholderView),
+            new NavLink("Deposits and withdrawals", "Entry", "Index", "bi-cash-coin", Need: K.EntryView),
+            new NavLink("Settings", "Settings", "Index", "bi-gear", Need: K.SetupManage)
         }),
         new NavModule("PurchaseInventory", "Purchase & Inventory", "bi-box-seam", Prefixes: new[] { "PI." }, Links: new[]
         {
@@ -123,9 +131,9 @@
 
     // A link that names the permission its page needs is shown only to those who hold it.
     modules = modules.Select(m => m with { Links = m.Links.Where(l => l.Need is null || permissions.Contains(l.Need)).ToArray() }).ToArray();
-    // Someone who only keeps the material register is not shown the modules without permissions either (RegisterOnlyFilter closes them).
-    var registerOnly = User.IsRegisterOnly();
-    if (registerOnly) modules = modules.Where(m => m.Prefixes is not null).ToArray();
+    // Someone held to one section is not shown the modules without permissions either (SectionOnlyFilter closes them).
+    var sectionOnly = User.IsSectionOnly();
+    if (sectionOnly) modules = modules.Where(m => m.Prefixes is not null).ToArray();
 
     // The current page: the link of this controller and action (and route value) if there is one, else the controller's first link.
     NavLink? Current(NavModule m)
@@ -139,7 +147,7 @@
     }
 }
 <nav class="sidebar-nav">
-    @if (!registerOnly)
+    @if (!sectionOnly)
     {
     <a class="sidebar-link @(area == "" && controller == "Home" ? "active" : "")" asp-area="" asp-controller="Home" asp-action="Index">
         <i class="bi bi-grid-1x2"></i><span>Home</span>

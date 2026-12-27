@@ -20,6 +20,7 @@
     <ProjectReference Include="..\Erp.Modules.Inventory\Erp.Modules.Inventory.csproj" />
     <ProjectReference Include="..\Erp.Modules.PurchaseInventory\Erp.Modules.PurchaseInventory.csproj" />
     <ProjectReference Include="..\Erp.Modules.Sales\Erp.Modules.Sales.csproj" />
+    <ProjectReference Include="..\Erp.Modules.Stakeholders\Erp.Modules.Stakeholders.csproj" />
     <ProjectReference Include="..\Erp.Modules.TPM\Erp.Modules.TPM.csproj" />
   </ItemGroup>
 

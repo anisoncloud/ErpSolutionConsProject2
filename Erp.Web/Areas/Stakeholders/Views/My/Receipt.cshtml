@@ -1,0 +1,7 @@
+@model EntryDetailsDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = Model.Number;
+}
+<div class="d-flex gap-2 mb-3 d-print-none"><a class="btn btn-outline-secondary btn-sm" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a><button class="btn btn-outline-primary btn-sm" onclick="window.print()">Print</button></div>
+<partial name="_Receipt" model="Model" />

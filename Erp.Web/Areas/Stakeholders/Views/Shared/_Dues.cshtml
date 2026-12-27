@@ -1,0 +1,26 @@
+@* Newest month first; long histories are folded to the months that matter. *@
+@model DueSchedule
+@{
+    var shown = Model.Months.OrderByDescending(m => m.Month).ToList();
+    var visible = shown.Where((m, i) => i < 14 || m.Remaining > 0).ToList();
+}
+<div class="table-responsive">
+<table class="table table-sm align-middle">
+    <thead><tr><th>Month</th><th>Pay by</th><th class="text-end">Due</th><th class="text-end">Paid</th><th class="text-end">Left</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var m in visible)
+    {
+        var partly = m.Paid > 0 && m.Remaining > 0;
+        <tr>
+            <td>@m.Month.ToString("MMMM yyyy")</td><td class="muted-date">@m.DueDate.ToString("dd MMM yyyy")</td>
+            <td class="text-end">@m.Amount.ToString("N2")</td><td class="text-end">@m.Paid.ToString("N2")</td>
+            <td class="text-end">@(m.Remaining == 0 ? "" : m.Remaining.ToString("N2"))</td>
+            <td><span class="badge @(m.Status switch { DueStatus.Paid => "text-bg-success", DueStatus.Overdue => "text-bg-danger", DueStatus.Due => "text-bg-warning", _ => "text-bg-light border" })">@m.Status</span>@if (partly) { <span class="small text-muted"> part paid</span> }</td>
+        </tr>
+    }
+    @if (visible.Count == 0) { <tr><td colspan="6" class="empty-state">No month is due yet.</td></tr> }
+    </tbody>
+</table>
+</div>
+@if (shown.Count > visible.Count) { <p class="small text-muted">@(shown.Count - visible.Count) older paid month(s) are not listed.</p> }
+@if (Model.Unused > 0) { <p class="small text-muted">@Model.Unused.ToString("N2") was paid for the monthly plan but no planned month is left for it. It is part of the balance.</p> }

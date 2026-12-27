@@ -102,7 +102,8 @@ namespace Erp.Infrastructure.Tests
         public void The_catalog_lists_every_module_permission_once()
         {
             var expected = AccountingPermissions.All.Concat(PurchaseInventoryPermissions.All).Concat(SalesPermissions.All).Concat(AdminPermissions.All)
-                .Concat(Erp.Modules.Construction.Security.ConstructionPermissions.All).ToList();
+                .Concat(Erp.Modules.Construction.Security.ConstructionPermissions.All)
+                .Concat(Erp.Modules.Stakeholders.Security.StakeholderPermissions.All).ToList();
             Assert.Equal(expected.Count, PermissionCatalog.All.Count);
             Assert.Equal(expected.OrderBy(x => x), PermissionCatalog.All.Select(p => p.Name).OrderBy(x => x));
             Assert.All(PermissionCatalog.All, p => Assert.False(string.IsNullOrWhiteSpace(p.Label)));
@@ -356,6 +357,44 @@ namespace Erp.Infrastructure.Tests
                 var p = UserAdministrationService.GeneratePassword();
                 Assert.True(p.Length >= 8 && p.Any(char.IsDigit) && p.Any(char.IsUpper) && p.Any(char.IsLower), p);
             }
+        }
+
+        // ------------------------------------------------------------ stakeholders
+
+        private async Task<int> StakeholderAsync(string name)
+        {
+            var s = Erp.Modules.Stakeholders.Entities.Stakeholder.Create("STK-" + name, new(name, null, null, null, null, null, null, null, null, null), "t");
+            Get<AppDbContext>().Add(s);
+            await Get<AppDbContext>().SaveChangesAsync();
+            return s.Id;
+        }
+
+        [Fact]
+        public async Task An_outside_stakeholder_gets_a_login_with_only_the_stakeholder_role()
+        {
+            var id = await StakeholderAsync("Mina");
+            var login = await Admin.CreateForStakeholderAsync(id, "mina@out.test", null, AsAdmin);
+            var details = (await Admin.GetUserAsync(login.UserId))!;
+            Assert.Equal(new[] { "Stakeholder" }, details.Roles);
+            Assert.Equal(new[] { Erp.Modules.Stakeholders.Security.StakeholderPermissions.PortalOwn }, details.Permissions);
+            Assert.True(details.MustChangePassword);
+            await Refused(() => Admin.CreateForStakeholderAsync(id, "again@out.test", null, AsAdmin), "already has a login");
+            await Refused(() => Admin.UnlinkStakeholderAsync(id, AsAdmin), "Disable it");   // an outside login never comes loose from its record
+        }
+
+        [Fact]
+        public async Task Only_an_employees_login_can_be_linked_and_it_keeps_its_other_roles()
+        {
+            var id = await StakeholderAsync("Rina");
+            await Refused(() => Admin.LinkStakeholderAsync(id, _adminId, AsAdmin), "Only an employee's login");
+            var user = (await Admin.CreateFromEmployeeAsync(_cashierEmployee, "rina@acme.test", null, new[] { "Employee", "Cashier" }, AsAdmin)).UserId;
+            Assert.Contains(await Admin.EmployeeLoginsForStakeholderAsync(), u => u.Id == user);
+            await Admin.LinkStakeholderAsync(id, user, AsAdmin);
+            Assert.Equal(new[] { "Cashier", "Employee", "Stakeholder" }, (await Admin.GetUserAsync(user))!.Roles);
+            Assert.DoesNotContain(await Admin.EmployeeLoginsForStakeholderAsync(), u => u.Id == user);
+            await Refused(async () => await Admin.LinkStakeholderAsync(await StakeholderAsync("Other"), user, AsAdmin), "another stakeholder");
+            await Admin.UnlinkStakeholderAsync(id, AsAdmin);
+            Assert.Equal(new[] { "Cashier", "Employee" }, (await Admin.GetUserAsync(user))!.Roles);
         }
     }
 }

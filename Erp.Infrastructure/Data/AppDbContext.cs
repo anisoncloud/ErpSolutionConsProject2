@@ -15,6 +15,7 @@ using Erp.Modules.CRM.Data;
 using Erp.Modules.Accounting.Data;
 using Erp.Modules.Sales.Data;
 using Erp.Modules.Construction.Data;
+using Erp.Modules.Stakeholders.Data;
 
 namespace Erp.Infrastructure.Data
 {
@@ -69,6 +70,7 @@ namespace Erp.Infrastructure.Data
             builder.ApplyPurchaseInventoryModule();
             builder.ApplySalesModule();
             builder.ApplyConstructionModule();
+            builder.ApplyStakeholdersModule();
         }
     }    
 

@@ -6,6 +6,7 @@ using A = Erp.Modules.Accounting.Security.AccountingPermissions;
 using PI = Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions;
 using S = Erp.Modules.Sales.Security.SalesPermissions;
 using C = Erp.Modules.Construction.Security.ConstructionPermissions;
+using K = Erp.Modules.Stakeholders.Security.StakeholderPermissions;
 
 namespace Erp.Infrastructure.Security
 {
@@ -50,9 +51,11 @@ namespace Erp.Infrastructure.Security
             new StandardRole(Admin, "System administrator: every permission. Self-approval only for Accounting vouchers, so that a lone administrator can post.", PermissionCatalog.AdminDefaults.ToList()),
             new StandardRole("Finance Manager", "Head of accounts: all of Accounting, closing periods and years, sending Sales and Purchase entries to Accounting.",
                 A.All.Where(p => p != A.VoucherSelfApprove)
-                    .Concat(new[] { PI.PostingManage, PI.InvoiceView, PI.StockView, S.PostingManage, S.ReportView, S.OrderView }).ToList()),
+                    .Concat(new[] { PI.PostingManage, PI.InvoiceView, PI.StockView, S.PostingManage, S.ReportView, S.OrderView,
+                        K.StakeholderView, K.StakeholderManage, K.EntryView, K.EntryPost, K.WithdrawalApprove, K.SetupManage }).ToList()),
             new StandardRole("Accountant", "Accounts staff: prepares vouchers and supplier invoices; cannot approve or post, close periods or change setup.",
-                AccountingView.Concat(new[] { A.VoucherCreate, A.VoucherEdit, A.BankReconcile, PI.InvoiceView, PI.InvoiceManage, PI.ReceiptView }).ToList()),
+                AccountingView.Concat(new[] { A.VoucherCreate, A.VoucherEdit, A.BankReconcile, PI.InvoiceView, PI.InvoiceManage, PI.ReceiptView,
+                    K.StakeholderView, K.StakeholderManage, K.EntryView, K.EntryManage, K.EntryPost }).ToList()),
             new StandardRole("Procurement Officer", "Buyer: requisitions, RFQs, draft purchase orders and suppliers.", ProcurementOfficer),
             new StandardRole("Procurement Manager", "Head of purchase: approves requisitions and orders, awards RFQs, approves invoice price differences.",
                 ProcurementOfficer.Concat(new[] { PI.PrApprove, PI.PoApprove, PI.RfqAward, PI.InvoiceApproveMismatch }).ToList()),
@@ -71,6 +74,8 @@ namespace Erp.Infrastructure.Security
             new StandardRole("Project Manager", "Head of construction: projects, construction setup, posts site expenses, contractor entries, salaries, material issues and site purchases.",
                 SiteEngineer.Concat(new[] { C.ProjectManage, C.SetupManage, C.ExpensePost, C.ContractorPost, C.SalaryPost, C.RegisterMarkEntered, PI.IssuePost, PI.DirectPurchasePost,
                     PI.WarehouseManage, A.VoucherCreate }).ToList()),
+            new StandardRole(K.PortalRole, "Outside depositor: sees only their own deposits, dues, statement and contact details, and nothing else in the system.",
+                new[] { K.PortalOwn }),
             new StandardRole("Auditor", "Read-only: sees every module's lists and reports and the security log; changes nothing.",
                 PermissionCatalog.All.Select(p => p.Name).Where(p => p.EndsWith(".View", StringComparison.Ordinal)).ToList()),
             // HRM has no permissions yet: these roles are checked by name in HRM.

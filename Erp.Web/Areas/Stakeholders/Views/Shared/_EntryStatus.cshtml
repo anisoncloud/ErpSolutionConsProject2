@@ -1,0 +1,2 @@
+@model EntryStatus
+<span class="badge @(Model switch { EntryStatus.Draft => "text-bg-secondary", EntryStatus.Posted => "text-bg-success", _ => "text-bg-dark" })">@Model</span>

@@ -1,0 +1,85 @@
+@model EntryEditDto
+@inject IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    var o = (EntryFormOptions)ViewBag.Options;
+    var kind = Model.Type switch { EntryType.Opening => "opening balance", EntryType.Withdrawal => "withdrawal", _ => "deposit" };
+    ViewData["Title"] = (Model.Id == 0 ? "New " : "Edit ") + kind + (Model.Number is null ? "" : " " + Model.Number);
+    var canPost = (await Auth.AuthorizeAsync(User, Model.Type == EntryType.Withdrawal ? StakeholderPermissions.WithdrawalApprove : StakeholderPermissions.EntryPost)).Succeeded;
+    var chosen = Model.Months.Select(m => (m.Year, m.Month)).ToHashSet();
+    var listed = o.OpenMonths.Select(m => (m.Month.Year, m.Month.Month)).ToHashSet();
+    var accountLabel = Model.Type switch { EntryType.Opening => "Where that money is now", EntryType.Withdrawal => "Paid from", _ => "Received into" };
+}
+<div class="page-header"><div><h1 class="page-title">@ViewData["Title"]</h1><p class="page-subtitle text-muted">@o.StakeholderLabel · balance @o.Balance.ToString("N2")@(o.HasPlan ? " · due " + o.TotalDue.ToString("N2") : "")</p></div></div>
+<form method="post" asp-action="Save" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" name="Id" value="@Model.Id" /><input type="hidden" name="Type" value="@Model.Type" /><input type="hidden" name="StakeholderId" value="@Model.StakeholderId" />
+    <div class="col-md-4"><label class="form-label">Date</label><input name="EntryDate" type="date" value="@Model.EntryDate.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" required />
+        @if (Model.Type == EntryType.Opening) { <div class="form-text">Later deposits are entered one by one from this date on.</div> }</div>
+    <div class="col-md-4"><label class="form-label">Amount</label><input name="Amount" id="amount" value="@(Model.Amount == 0 ? "" : Model.Amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" class="form-control text-end" inputmode="decimal" required /></div>
+    <div class="col-md-4"></div>
+    @if (Model.Type == EntryType.Deposit && o.HasPlan)
+    {
+        <div class="col-12">
+            <label class="form-label">This money is for</label>
+            @foreach (var (value, text) in new[] { (DepositUse.OldestDues, "Monthly dues: the oldest unpaid month first, then later months in advance"), (DepositUse.ChosenMonths, "The months I choose (anything left goes to the oldest unpaid month)"), (DepositUse.Extra, "An extra deposit, not for the monthly dues") })
+            {
+                <div class="form-check"><input class="form-check-input use" type="radio" name="Use" value="@value" id="use-@value" checked="@(Model.Use == value)" /><label class="form-check-label" for="use-@value">@text</label></div>
+            }
+            <div id="months" class="row g-1 mt-1 ms-3" hidden>
+                @foreach (var m in o.OpenMonths)
+                {
+                    <div class="col-md-4 col-sm-6"><div class="form-check">
+                        <input class="form-check-input month" type="checkbox" name="Months" value="@m.Month.ToString("yyyy-MM-dd")" data-left="@m.Remaining.ToString(System.Globalization.CultureInfo.InvariantCulture)" id="m-@m.Month.ToString("yyyyMM")" checked="@chosen.Contains((m.Month.Year, m.Month.Month))" />
+                        <label class="form-check-label" for="m-@m.Month.ToString("yyyyMM")">@m.Month.ToString("MMM yyyy") <span class="text-muted small">@m.Remaining.ToString("N2")</span>@if (m.Status == DueStatus.Overdue) { <span class="badge text-bg-danger">overdue</span> }</label>
+                    </div></div>
+                }
+                @foreach (var m in Model.Months.Where(m => !listed.Contains((m.Year, m.Month))))
+                {
+                    <div class="col-md-4 col-sm-6"><div class="form-check"><input class="form-check-input month" type="checkbox" name="Months" value="@m.ToString("yyyy-MM-dd")" data-left="0" checked id="m-@m.ToString("yyyyMM")" /><label class="form-check-label" for="m-@m.ToString("yyyyMM")">@m.ToString("MMM yyyy") <span class="text-muted small">already paid</span></label></div></div>
+                }
+            </div>
+        </div>
+    }
+    <div class="col-md-6"><label class="form-label">@accountLabel</label>
+        @if (o.Accounts.Count > 0)
+        {
+            <select name="AccountCode" class="form-select" required><option value="">-- choose --</option>@foreach (var a in o.Accounts) { <option value="@a.Code" selected="@string.Equals(a.Code, Model.AccountCode, StringComparison.OrdinalIgnoreCase)">@a.Code - @a.Name</option> }</select>
+        }
+        else { <input name="AccountCode" value="@Model.AccountCode" class="form-control" maxlength="50" required /> }
+        @if (Model.Type == EntryType.Opening) { <div class="form-text">Choose cash or bank only if this money is still there and is <b>not</b> yet in that account's balance in the ERP. Otherwise use the account your accountant names for it.</div> }
+    </div>
+    @if (Model.Type != EntryType.Opening)
+    {
+        <div class="col-md-3"><label class="form-label">Paid by</label>
+            <select name="Method" class="form-select">@foreach (var (value, text) in new[] { (PaymentMethod.Cash, "Cash"), (PaymentMethod.BankTransfer, "Bank transfer"), (PaymentMethod.Cheque, "Cheque"), (PaymentMethod.MobileBanking, "Mobile banking") }) { <option value="@value" selected="@(value == Model.Method)">@text</option> }</select></div>
+    }
+    <div class="col-md-3"><label class="form-label">Reference</label><input name="Reference" value="@Model.Reference" class="form-control" maxlength="100" placeholder="Slip, cheque or transaction no." /></div>
+    <div class="col-12"><label class="form-label">Office notes</label><input name="Notes" value="@Model.Notes" class="form-control" maxlength="300" /></div>
+    <div class="col-12 form-actions">
+        <button class="btn btn-primary" name="post" value="false"><i class="bi bi-check2"></i> Save draft</button>
+        @if (canPost) { <button class="btn btn-success" name="post" value="true" onclick="return confirm('Save and post this @kind? Its journal goes to Accounting.')"><i class="bi bi-check2-all"></i> @(Model.Type == EntryType.Withdrawal ? "Save and approve" : "Save and post")</button> }
+        @if (Model.Id == 0) { <a class="btn btn-outline-secondary" asp-controller="Stakeholder" asp-action="Details" asp-route-id="@Model.StakeholderId">Cancel</a> }
+        else { <a class="btn btn-outline-secondary" asp-action="Details" asp-route-id="@Model.Id">Cancel</a> }
+    </div>
+</form>
+@section Scripts {
+<script>
+(function () {
+    const box = document.getElementById('months'), amount = document.getElementById('amount');
+    if (!box) return;
+    const months = [...box.querySelectorAll('.month')];
+    const show = () => {
+        const on = document.querySelector('.use:checked')?.value === 'ChosenMonths';
+        box.hidden = !on;
+        months.forEach(m => m.disabled = !on);
+    };
+    document.querySelectorAll('.use').forEach(r => r.addEventListener('change', show));
+    months.forEach(m => m.addEventListener('change', () => {
+        const total = months.filter(x => x.checked).reduce((t, x) => t + Number(x.dataset.left), 0);
+        if (total > 0) amount.value = Math.round(total * 100) / 100;
+    }));
+    show();
+})();
+</script>
+}

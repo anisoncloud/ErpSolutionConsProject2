@@ -1,0 +1,23 @@
+@* The part of a posted entry that is given to the stakeholder. *@
+@model EntryDetailsDto
+@{
+    var title = Model.Type switch { EntryType.Opening => "Opening balance", EntryType.Withdrawal => "Withdrawal voucher", _ => "Deposit receipt" };
+    var method = Model.Method switch { PaymentMethod.BankTransfer => "Bank transfer", PaymentMethod.MobileBanking => "Mobile banking", _ => Model.Method.ToString() };
+}
+<div style="max-width:46rem">
+    @if (Model.ReceiptHeading != null) { <h4 class="text-center mb-0">@Model.ReceiptHeading</h4> }
+    <div class="text-center text-muted mb-3">@title</div>
+    <dl class="row">
+        <dt class="col-sm-4">Number</dt><dd class="col-sm-8">@Model.Number</dd>
+        <dt class="col-sm-4">Date</dt><dd class="col-sm-8">@Model.EntryDate.ToString("dd MMM yyyy")</dd>
+        <dt class="col-sm-4">@(Model.Type == EntryType.Withdrawal ? "Paid to" : Model.Type == EntryType.Opening ? "Stakeholder" : "Received from")</dt><dd class="col-sm-8">@Model.StakeholderName <span class="text-muted">(@Model.StakeholderCode)</span></dd>
+        <dt class="col-sm-4">Amount</dt><dd class="col-sm-8 fw-semibold fs-5">@Model.Amount.ToString("N2")</dd>
+        @if (Model.Type != EntryType.Opening) { <dt class="col-sm-4">Paid by</dt><dd class="col-sm-8">@method @(Model.Reference is null ? "" : "- " + Model.Reference)</dd> }
+        @if (Model.Covers.Count > 0)
+        {
+            <dt class="col-sm-4">For</dt>
+            <dd class="col-sm-8">@foreach (var c in Model.Covers) { <div>@c.Month.ToString("MMMM yyyy"): @c.Amount.ToString("N2")</div> }</dd>
+        }
+    </dl>
+    <div class="d-none d-print-flex justify-content-between mt-5 pt-5"><span class="border-top px-4">@(Model.Type == EntryType.Withdrawal ? "Received by" : "Paid by")</span><span class="border-top px-4">Authorised signature</span></div>
+</div>

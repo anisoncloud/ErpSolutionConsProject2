@@ -21,7 +21,7 @@ using System.Text;
 namespace Erp.Infrastructure.Data
 {
     public class UnitOfWork : IHrmUnitOfWork, ITpmUnitOfWork, ICrmUnitOfWork, IAccountingUnitOfWork, IPurchaseInventoryUnitOfWork, ISalesUnitOfWork,
-        Erp.Modules.Construction.Repositories.IConstructionUnitOfWork, IDisposable
+        Erp.Modules.Construction.Repositories.IConstructionUnitOfWork, Erp.Modules.Stakeholders.Repositories.IStakeholdersUnitOfWork, IDisposable
     {
         private readonly AppDbContext _context;
         private IDbContextTransaction? _transaction;
@@ -125,6 +125,17 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.Construction.Entities.StaffAdvance> StaffAdvances => _conStaffAdvances ??= new GenericRepository<Erp.Modules.Construction.Entities.StaffAdvance>(_context);
         private IGenericRepository<Erp.Modules.Construction.Entities.MaterialRegister>? _conMaterialRegisters;
         public IGenericRepository<Erp.Modules.Construction.Entities.MaterialRegister> MaterialRegisters => _conMaterialRegisters ??= new GenericRepository<Erp.Modules.Construction.Entities.MaterialRegister>(_context);
+        // ---- Stakeholders ----
+        private IGenericRepository<Erp.Modules.Stakeholders.Entities.Stakeholder>? _stkStakeholders;
+        public IGenericRepository<Erp.Modules.Stakeholders.Entities.Stakeholder> Stakeholders => _stkStakeholders ??= new GenericRepository<Erp.Modules.Stakeholders.Entities.Stakeholder>(_context);
+        private IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderAccount>? _stkStakeholderAccounts;
+        public IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderAccount> StakeholderAccounts => _stkStakeholderAccounts ??= new GenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderAccount>(_context);
+        private IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderEntry>? _stkStakeholderEntries;
+        public IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderEntry> StakeholderEntries => _stkStakeholderEntries ??= new GenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderEntry>(_context);
+        private IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderSequence>? _stkStakeholderSequences;
+        public IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderSequence> StakeholderSequences => _stkStakeholderSequences ??= new GenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderSequence>(_context);
+        private IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderSetting>? _stkStakeholderSettings;
+        public IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderSetting> StakeholderSettings => _stkStakeholderSettings ??= new GenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderSetting>(_context);
         private IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings>? _salesSettings;
         private IGenericRepository<Erp.Modules.Sales.Entities.SalesSequence>? _salesSequences;
         public IGenericRepository<Erp.Modules.Sales.Entities.SalesSettings> SalesSettings => _salesSettings ??= new GenericRepository<Erp.Modules.Sales.Entities.SalesSettings>(_context);

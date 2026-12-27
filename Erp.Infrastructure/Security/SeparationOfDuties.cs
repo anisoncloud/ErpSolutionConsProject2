@@ -1,6 +1,7 @@
 ﻿using A = Erp.Modules.Accounting.Security.AccountingPermissions;
 using PI = Erp.Modules.PurchaseInventory.Security.PurchaseInventoryPermissions;
 using S = Erp.Modules.Sales.Security.SalesPermissions;
+using K = Erp.Modules.Stakeholders.Security.StakeholderPermissions;
 
 namespace Erp.Infrastructure.Security
 {
@@ -27,6 +28,8 @@ namespace Erp.Infrastructure.Security
                 "A cashier who can also take returns can refund a sale without a supervisor."),
             new DutyConflict(S.PosSell, A.VoucherPost,
                 "A cashier who can also post vouchers can record the till's cash in the books themselves."),
+            new DutyConflict(K.EntryManage, K.WithdrawalApprove,
+                "The person who enters a stakeholder's withdrawal can also approve it."),
             new DutyConflict(A.VoucherCreate, A.VoucherApprove,
                 "The person who prepares vouchers can also approve them (maker-checker still stops approving one's own)."),
         };

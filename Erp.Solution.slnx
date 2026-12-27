@@ -13,6 +13,8 @@
   <Project Path="Erp.Modules.PurchaseInventory.Tests/Erp.Modules.PurchaseInventory.Tests.csproj" />
   <Project Path="Erp.Modules.Sales.Tests/Erp.Modules.Sales.Tests.csproj" />
   <Project Path="Erp.Modules.Sales/Erp.Modules.Sales.csproj" />
+  <Project Path="Erp.Modules.Stakeholders/Erp.Modules.Stakeholders.csproj" />
+  <Project Path="Erp.Modules.Stakeholders.Tests/Erp.Modules.Stakeholders.Tests.csproj" />
   <Project Path="Erp.Modules.TPM/Erp.Modules.TPM.csproj" Id="05da115a-efd2-40c0-a257-3f4dac91e66e" />
   <Project Path="Erp.Web/Erp.Web.csproj" />
 </Solution>

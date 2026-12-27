@@ -1,0 +1,116 @@
+@model StakeholderDetailsDto
+@using Erp.Infrastructure.Identity
+@inject IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    var p = Model.Profile;
+    ViewData["Title"] = p.Name;
+    var canManage = (await Auth.AuthorizeAsync(User, StakeholderPermissions.StakeholderManage)).Succeeded;
+    var canEnter = (await Auth.AuthorizeAsync(User, StakeholderPermissions.EntryManage)).Succeeded;
+    var canManageUsers = ViewBag.CanManageUsers is true;
+    var login = ViewBag.Login as UserDetails;
+    var hasOpening = Model.Statement.Any(l => l.Type == EntryType.Opening) || Model.Drafts.Any(d => d.Type == EntryType.Opening);
+    var thisMonth = DateTime.Today.ToString("yyyy-MM");
+    var openPlan = Model.Plans.Any(x => x.EndMonth is null || x.EndMonth >= new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1));
+}
+<div class="page-header">
+    <span class="page-icon"><i class="bi bi-person-vcard"></i></span>
+    <div><h1 class="page-title">@p.Name <span class="text-muted small">@p.Code</span> @if (!p.IsActive) { <span class="badge text-bg-light border">inactive</span> }</h1><p class="page-subtitle text-muted">@p.Phone @(p.Phone != null && p.Email != null ? "·" : "") @p.Email</p></div>
+    <div class="page-actions d-print-none">
+        <a class="btn btn-outline-secondary" asp-action="Index"><i class="bi bi-arrow-left"></i> Back</a>
+        <button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+        @if (canManage) { <a class="btn btn-outline-secondary" asp-action="Edit" asp-route-id="@p.Id"><i class="bi bi-pencil"></i> Edit</a> }
+        @if (canEnter)
+        {
+            @if (!hasOpening && p.IsActive) { <a class="btn btn-outline-secondary" asp-controller="Entry" asp-action="Create" asp-route-stakeholderId="@p.Id" asp-route-type="Opening">Opening balance</a> }
+            <a class="btn btn-outline-primary" asp-controller="Entry" asp-action="Create" asp-route-stakeholderId="@p.Id" asp-route-type="Withdrawal"><i class="bi bi-dash-lg"></i> Withdrawal</a>
+            @if (p.IsActive) { <a class="btn btn-primary" asp-controller="Entry" asp-action="Create" asp-route-stakeholderId="@p.Id" asp-route-type="Deposit"><i class="bi bi-plus-lg"></i> Deposit</a> }
+        }
+    </div>
+</div>
+<partial name="_Alerts" />
+<partial name="_Figures" model="Model" />
+
+@if (Model.Drafts.Count > 0)
+{
+    <div class="section-title d-print-none"><i class="bi bi-hourglass-split"></i> Not posted yet</div>
+    <table class="table table-sm align-middle d-print-none" style="max-width:48rem"><tbody>
+        @foreach (var d in Model.Drafts) { <tr><td class="muted-date">@d.Date.ToString("dd MMM yyyy")</td><td class="doc-no"><a asp-controller="Entry" asp-action="Details" asp-route-id="@d.Id">@d.Number</a></td><td>@d.Type</td><td class="text-end">@d.Amount.ToString("N2")</td></tr> }
+    </tbody></table>
+}
+
+<div class="section-title"><i class="bi bi-journal-text"></i> Statement</div>
+<partial name="_Statement" model='(Model.Statement, "Entry", "Details")' />
+
+<div class="section-title"><i class="bi bi-calendar-check"></i> Monthly plan</div>
+@if (Model.Plans.Count == 0) { <p class="text-muted">None: this is an open deposit, so nothing is due.</p> }
+else
+{
+    <ul class="list-unstyled">
+        @foreach (var x in Model.Plans) { <li>@x.MonthlyAmount.ToString("N2") a month, by day @x.DueDay, from @x.StartMonth.ToString("MMMM yyyy") @(x.EndMonth is DateTime e ? "to " + e.ToString("MMMM yyyy") : "with no end") @if (x.IsCurrent) { <span class="badge text-bg-success">current</span> }</li> }
+    </ul>
+    <partial name="_Dues" model="Model.Dues" />
+}
+@if (canManage)
+{
+    <details class="d-print-none mb-2"><summary>@(Model.Plans.Count == 0 ? "Start a monthly plan" : "Change the monthly plan")</summary>
+        <form method="post" asp-action="SetPlan" asp-route-id="@p.Id" class="row g-2 align-items-end mt-1" style="max-width:56rem">
+            <div class="col-md-3"><label class="form-label">Monthly amount</label><input name="MonthlyAmount" class="form-control text-end" required /></div>
+            <div class="col-md-2"><label class="form-label">Pay by day</label><input name="DueDay" type="number" min="1" max="28" value="10" class="form-control" required /></div>
+            <div class="col-md-3"><label class="form-label">First month</label><input name="StartMonth" type="month" value="@thisMonth" class="form-control" required /></div>
+            <div class="col-md-3"><label class="form-label">Last month (optional)</label><input name="EndMonth" type="month" class="form-control" /></div>
+            <div class="col-12"><button class="btn btn-primary btn-sm">Save plan</button>
+                <div class="form-text">It replaces whatever was planned from the first month on. If an opening balance already covers some months, start with the first month that is not paid.</div></div>
+        </form>
+    </details>
+    @if (openPlan)
+    {
+        <details class="d-print-none"><summary>Pause or stop the plan</summary>
+            <form method="post" asp-action="StopPlan" asp-route-id="@p.Id" class="d-flex gap-2 align-items-end mt-1" onsubmit="return confirm('Nothing will be due from that month on. Continue?')">
+                <div><label class="form-label">Nothing due from</label><input name="fromMonth" type="month" value="@thisMonth" class="form-control" required /></div>
+                <button class="btn btn-outline-danger btn-sm">Stop plan</button>
+            </form>
+        </details>
+    }
+}
+
+<div class="section-title"><i class="bi bi-person-lines-fill"></i> Profile</div>
+<dl class="row" style="max-width:56rem">
+    @foreach (var (label, value) in new[] { ("Address", p.Address), ("National ID", p.NationalId), ("Bank details", p.BankDetails),
+        ("Nominee", p.NomineeName is null ? null : string.Join(", ", new[] { p.NomineeName, p.NomineeRelation, p.NomineePhone }.Where(t => t != null))), ("Office notes", p.Notes) })
+    { if (value != null) { <dt class="col-sm-3">@label</dt><dd class="col-sm-9">@value</dd> } }
+</dl>
+
+@if (canManageUsers)
+{
+    <div class="d-print-none">
+    <div class="section-title"><i class="bi bi-key"></i> Login</div>
+    @if (Model.UserId is not null)
+    {
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <span>@(login?.Email ?? "The login was deleted.") @if (login != null) { <partial name="_UserStatus" model="login" /> }</span>
+            @if (login != null) { <a class="btn btn-outline-secondary btn-sm" asp-area="Admin" asp-controller="Users" asp-action="Details" asp-route-id="@login.Id">Password, unlock or disable</a> }
+            @if (login?.Employee != null) { <form method="post" asp-action="UnlinkLogin" asp-route-id="@p.Id" onsubmit="return confirm('This login will no longer see this record. Continue?')"><button class="btn btn-outline-danger btn-sm">Unlink</button></form> }
+        </div>
+    }
+    else if (p.IsActive)
+    {
+        var employeeLogins = (List<UserListItem>)ViewBag.EmployeeLogins;
+        <p class="text-muted small">With a login they see only their own balance, dues, statement and contact details. Outside people get a new login; an employee keeps the one they have.</p>
+        <form method="post" asp-action="CreateLogin" asp-route-id="@p.Id" class="row g-2 align-items-end" style="max-width:56rem">
+            <div class="col-md-5"><label class="form-label">Sign-in email</label><input name="email" type="email" value="@p.Email" class="form-control" maxlength="256" required /></div>
+            <div class="col-md-4"><label class="form-label">Temporary password</label><input name="password" class="form-control" autocomplete="off" placeholder="Leave empty to generate one" /></div>
+            <div class="col-auto"><button class="btn btn-primary">Create login</button></div>
+        </form>
+        @if (employeeLogins.Count > 0)
+        {
+            <details class="mt-2"><summary>This person is an employee with a login</summary>
+                <form method="post" asp-action="LinkLogin" asp-route-id="@p.Id" class="d-flex gap-2 mt-1" onsubmit="return confirm('This login will see this record. Is it the same person?')">
+                    <select name="userId" class="form-select" style="max-width:28rem" required><option value="">-- choose the employee --</option>@foreach (var u in employeeLogins) { <option value="@u.Id">@u.FullName (@u.Email)</option> }</select>
+                    <button class="btn btn-outline-primary">Link</button>
+                </form>
+            </details>
+        }
+    }
+    </div>
+}

@@ -1,0 +1,20 @@
+@model StakeholderDetailsDto
+@{
+    var figures = new List<(string Label, decimal Value, string Css, string? Note)>
+    {
+        ("Deposited", Model.Deposited, "", null), ("Withdrawn", Model.Withdrawn, "", null), ("Balance", Model.Balance, "text-success", null)
+    };
+    if (Model.Plans.Count > 0)
+        figures.Add(("Total due", Model.Dues.TotalDue, Model.Dues.Overdue > 0 ? "text-danger" : "",
+            Model.Dues.Overdue > 0 ? Model.Dues.Overdue.ToString("N2") + " overdue" : Model.Dues.PaidAhead > 0 ? Model.Dues.PaidAhead.ToString("N2") + " paid ahead" : null));
+}
+<div class="row g-3 mb-2">
+    @foreach (var f in figures)
+    {
+        <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-3">
+            <div class="text-muted small">@f.Label</div>
+            <div class="fs-4 fw-semibold @f.Css">@f.Value.ToString("N2")</div>
+            @if (f.Note != null) { <div class="small text-muted">@f.Note</div> }
+        </div></div></div>
+    }
+</div>

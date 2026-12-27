@@ -9,6 +9,7 @@ using Erp.Modules.Accounting.Data;
 using Erp.Modules.Construction.Data;
 using Erp.Modules.PurchaseInventory.Data;
 using Erp.Modules.Sales.Data;
+using Erp.Modules.Stakeholders.Data;
 using Erp.Modules.Accounting.Repositories;
 using Erp.Modules.CRM.Repositories;
 using Erp.Modules.CRM.Services;
@@ -24,11 +25,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // A user given a temporary password must change it before using anything else.
-// Someone who only keeps the material register (Site Incharge) is held to that section.
+// Someone who only keeps the material register (Site Incharge), or is an outside stakeholder, is held to that section.
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add<Erp.Web.Services.MustChangePasswordFilter>();
-    options.Filters.Add<Erp.Web.Services.RegisterOnlyFilter>();
+    options.Filters.Add<Erp.Web.Services.SectionOnlyFilter>();
 });
 
 
@@ -167,6 +168,13 @@ builder.Services.AddScoped<Erp.Modules.Construction.Services.IMaterialRegisterSe
 // Reports: material figures from Purchase & Inventory through IProjectMaterialReport.
 builder.Services.AddScoped<Erp.Core.Contracts.Inventory.IProjectMaterialReport, Erp.Modules.PurchaseInventory.Services.ProjectMaterialReport>();
 builder.Services.AddScoped<Erp.Modules.Construction.Services.IProjectReportService, Erp.Modules.Construction.Services.ProjectReportService>();
+// Stakeholders: outside depositors, their monthly plans and entries (draft journals to Accounting through IPurchaseAccountingGateway),
+// and the pages where a stakeholder sees only their own record.
+builder.Services.AddStakeholdersModule();
+builder.Services.AddScoped<Erp.Modules.Stakeholders.Services.IStakeholderUserContext, Erp.Web.Services.WebStakeholderUserContext>();
+builder.Services.AddScoped<Erp.Modules.Stakeholders.Services.IStakeholderService, Erp.Modules.Stakeholders.Services.StakeholderService>();
+builder.Services.AddScoped<Erp.Modules.Stakeholders.Services.IStakeholderEntryService, Erp.Modules.Stakeholders.Services.StakeholderEntryService>();
+builder.Services.AddScoped<Erp.Modules.Stakeholders.Services.IStakeholderPortalService, Erp.Modules.Stakeholders.Services.StakeholderPortalService>();
 // CRM customers -> Accounting parties. Accounting only sees CRM through Erp.Core contracts; ICrmCustomerQuery is optional.
 builder.Services.AddSingleton(builder.Configuration.GetSection("Accounting").Get<Erp.Modules.Accounting.Services.AccountingOptions>()
                               ?? new Erp.Modules.Accounting.Services.AccountingOptions());
@@ -193,6 +201,8 @@ builder.Services.AddScoped<Erp.Modules.Sales.Repositories.ISalesUnitOfWork, Unit
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<Erp.Modules.Sales.Repositories.ISalesUnitOfWork>());
 builder.Services.AddScoped<Erp.Modules.Construction.Repositories.IConstructionUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<Erp.Modules.Construction.Repositories.IConstructionUnitOfWork>());
+builder.Services.AddScoped<Erp.Modules.Stakeholders.Repositories.IStakeholdersUnitOfWork, UnitOfWork>();
+builder.Services.AddScoped<Erp.Core.Interfaces.IUnitOfWork>(sp => sp.GetRequiredService<Erp.Modules.Stakeholders.Repositories.IStakeholdersUnitOfWork>());
 
 builder.Services.AddScoped<IEmployeeService, EmployeeService>();
 builder.Services.AddScoped<ICompanyService, CompanyService>();
@@ -250,5 +260,6 @@ using (var scope = app.Services.CreateScope())
     await Erp.Infrastructure.Seed.PurchaseInventorySeeder.SeedAsync(scope.ServiceProvider);
     await Erp.Infrastructure.Seed.SalesSeeder.SeedAsync(scope.ServiceProvider);
     await Erp.Infrastructure.Seed.ConstructionSeeder.SeedAsync(scope.ServiceProvider);
+    await Erp.Infrastructure.Seed.StakeholdersSeeder.SeedAsync(scope.ServiceProvider);
 }
 app.Run();

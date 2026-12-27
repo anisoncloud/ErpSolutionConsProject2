@@ -4,6 +4,7 @@ using Erp.Modules.Accounting.Security;
 using Erp.Modules.Construction.Security;
 using Erp.Modules.PurchaseInventory.Security;
 using Erp.Modules.Sales.Security;
+using Erp.Modules.Stakeholders.Security;
 
 namespace Erp.Infrastructure.Security
 {
@@ -70,6 +71,7 @@ namespace Erp.Infrastructure.Security
             Add("Sales", SalesPermissions.All.Where(p => !p.StartsWith("POS.", StringComparison.Ordinal)));
             Add("POS", SalesPermissions.All.Where(p => p.StartsWith("POS.", StringComparison.Ordinal)));
             Add("Construction", ConstructionPermissions.All);
+            Add("Stakeholders", StakeholderPermissions.All);
             Add("Administration", AdminPermissions.All);
             return list;
         }

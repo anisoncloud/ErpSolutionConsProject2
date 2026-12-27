@@ -34,7 +34,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
   nothing is created from a register, and quantities are not compared with orders or receipts. A user with the role sees and enters
   for every project. No photo of the challan. Material names not matching a product are kept as typed, so two spellings total apart.
 - HRM (most pages), CRM and Projects (TPM) check no permission: any signed-in user can open them, except a register-only user
-  (`RegisterOnlyFilter`). Since 2026-12-26 every page except login needs a signed-in user (`Program.cs`).
+  (`SectionOnlyFilter`, called `RegisterOnlyFilter` until 2026-12-28). Since 2026-12-26 every page except login needs a signed-in user (`Program.cs`).
 - Project spending counts an order's price before VAT, and an order not linked to the project ("For project" on the order) counts
   only for what is received into the site store. Its total therefore differs from the material purchases report (received goods).
 - Reports (slice 7): supplier dues are not per project (suppliers are Accounting parties; the reports link to Accounting's

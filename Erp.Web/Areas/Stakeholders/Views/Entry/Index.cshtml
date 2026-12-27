@@ -1,0 +1,34 @@
+@model List<EntryListItemDto>
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Deposits and withdrawals";
+    var type = (EntryType?)ViewBag.Type;
+    var status = (EntryStatus?)ViewBag.Status;
+    var posted = Model.Where(e => e.Status == EntryStatus.Posted).ToList();
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-cash-coin"></i></span><div><h1 class="page-title">Deposits and withdrawals</h1><p class="page-subtitle text-muted">New ones are entered from the stakeholder's page.</p></div></div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Number, name, code or reference" /></div>
+    <select name="type" class="form-select"><option value="">Every kind</option>@foreach (var t in Enum.GetValues<EntryType>()) { <option value="@t" selected="@(type == t)">@t</option> }</select>
+    <select name="status" class="form-select"><option value="">Every status</option>@foreach (var s in Enum.GetValues<EntryStatus>()) { <option value="@s" selected="@(status == s)">@s</option> }</select>
+    <input name="from" type="date" value="@(((DateTime?)ViewBag.From)?.ToString("yyyy-MM-dd"))" class="form-control" title="From" />
+    <input name="to" type="date" value="@(((DateTime?)ViewBag.To)?.ToString("yyyy-MM-dd"))" class="form-control" title="To" />
+    <button class="btn btn-outline-secondary">Search</button>
+</form>
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+    <thead><tr><th>Number</th><th>Date</th><th>Stakeholder</th><th>Kind</th><th>Reference</th><th class="text-end">Amount</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var e in Model)
+    {
+        <tr class="@(e.Status is EntryStatus.Cancelled or EntryStatus.Reversed ? "row-muted" : "")">
+            <td class="doc-no"><a asp-action="Details" asp-route-id="@e.Id">@e.Number</a></td><td class="muted-date">@e.Date.ToString("dd MMM yyyy")</td>
+            <td>@e.StakeholderLabel</td><td>@e.Type</td><td>@e.Reference</td><td class="text-end">@e.Amount.ToString("N2")</td><td><partial name="_EntryStatus" model="e.Status" /></td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="7" class="empty-state"><i class="bi bi-cash-coin"></i>Nothing found.</td></tr> }
+    </tbody>
+</table>
+</div>
+@if (posted.Count > 0) { <p class="text-muted small">Posted in this list: @posted.Where(e => e.Type != EntryType.Withdrawal).Sum(e => e.Amount).ToString("N2") in, @posted.Where(e => e.Type == EntryType.Withdrawal).Sum(e => e.Amount).ToString("N2") out.@(Model.Count == 500 ? " Only the newest 500 are listed; narrow the dates to see others." : "")</p> }

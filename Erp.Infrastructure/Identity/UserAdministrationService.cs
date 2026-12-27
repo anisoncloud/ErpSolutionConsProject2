@@ -4,6 +4,8 @@ using Erp.Core.Identity;
 using Erp.Infrastructure.Data;
 using Erp.Infrastructure.Security;
 using Erp.Modules.HRM.Entities;
+using Erp.Modules.Stakeholders.Entities;
+using Erp.Modules.Stakeholders.Security;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -22,6 +24,14 @@ namespace Erp.Infrastructure.Identity
         /// sign-in name when the employee's email was changed (a login may have had a different email on purpose).
         /// Refuses when the employee was made inactive and that would shut out the editor or the last Admin.</summary>
         Task SyncWithEmployeeAsync(int employeeId, bool changeSignInName, ActorInfo actor);
+        /// <summary>A login for an outside stakeholder, with the Stakeholder role only.</summary>
+        Task<PasswordResult> CreateForStakeholderAsync(int stakeholderId, string email, string? password, ActorInfo actor);
+        /// <summary>Employees' logins that no stakeholder record uses yet: for an employee who is also a stakeholder.</summary>
+        Task<List<UserListItem>> EmployeeLoginsForStakeholderAsync();
+        /// <summary>Lets an employee's existing login see their own stakeholder record; their other roles stay.</summary>
+        Task LinkStakeholderAsync(int stakeholderId, Guid userId, ActorInfo actor);
+        /// <summary>Takes a wrong link away. Only an employee's login: an outside login is disabled instead, as it exists for the record.</summary>
+        Task UnlinkStakeholderAsync(int stakeholderId, ActorInfo actor);
         Task UnlockAsync(Guid userId, ActorInfo actor);
         Task<PasswordResult> ResetPasswordAsync(Guid userId, string? password, ActorInfo actor);
 
@@ -212,6 +222,74 @@ namespace Erp.Infrastructure.Identity
             await _log.WriteAsync(SecurityEventTypes.UserCreated, actor.Name, email, null,
                 $"For employee {employee.EmployeeCode} {employee.FullName}. Roles: {(roleNames.Count == 0 ? "none" : string.Join(", ", roleNames))}.", actor.Ip);
             return new PasswordResult(user.Id, password);
+        }
+
+        private async Task<Stakeholder> StakeholderAsync(int id) =>
+            await _db.Set<Stakeholder>().FirstOrDefaultAsync(s => s.Id == id && !s.IsDeleted) ?? throw new UserAdminException("The stakeholder was not found.");
+
+        public async Task<PasswordResult> CreateForStakeholderAsync(int stakeholderId, string email, string? password, ActorInfo actor)
+        {
+            var s = await StakeholderAsync(stakeholderId);
+            if (!s.IsActive) throw new UserAdminException("This stakeholder is inactive.");
+            if (s.UserId is not null) throw new UserAdminException($"{s.Name} already has a login.");
+            email = (email ?? "").Trim();
+            if (email.Length == 0) throw new UserAdminException("The email is required: it is the sign-in name.");
+            password = string.IsNullOrWhiteSpace(password) ? GeneratePassword() : password;
+            var user = new ApplicationUser
+            {
+                UserName = email, Email = email, EmailConfirmed = true, FullName = s.Name, IsActive = true, MustChangePassword = true,
+                CreatedAt = DateTime.UtcNow, CreatedBy = actor.Name
+            };
+            await InTransactionAsync(async () =>
+            {
+                Check(await _users.CreateAsync(user, password));
+                Check(await _users.AddToRoleAsync(user, StakeholderPermissions.PortalRole));
+                s.LinkUser(user.Id, actor.Name);
+                await _db.SaveChangesAsync();
+            });
+            await _log.WriteAsync(SecurityEventTypes.UserCreated, actor.Name, email, null, $"For stakeholder {s.Code} {s.Name}.", actor.Ip);
+            return new PasswordResult(user.Id, password);
+        }
+
+        public async Task<List<UserListItem>> EmployeeLoginsForStakeholderAsync()
+        {
+            var taken = await _db.Set<Stakeholder>().Where(s => s.UserId != null).Select(s => s.UserId!.Value).ToListAsync();
+            return (await ListUsersAsync(null, null)).Where(u => u.IsActive && u.EmployeeActive == true && !taken.Contains(u.Id)).ToList();
+        }
+
+        public async Task LinkStakeholderAsync(int stakeholderId, Guid userId, ActorInfo actor)
+        {
+            var s = await StakeholderAsync(stakeholderId);
+            var user = await UserAsync(userId);
+            if (s.UserId is not null) throw new UserAdminException($"{s.Name} already has a login.");
+            if (!await _db.Set<Employee>().AnyAsync(e => e.UserId == userId && !e.IsDeleted))
+                throw new UserAdminException("Only an employee's login can be linked. Create a new login for an outside person.");
+            if (await _db.Set<Stakeholder>().AnyAsync(x => x.UserId == userId)) throw new UserAdminException("That login already belongs to another stakeholder.");
+            await InTransactionAsync(async () =>
+            {
+                s.LinkUser(userId, actor.Name);
+                await _db.SaveChangesAsync();
+                if (!await _users.IsInRoleAsync(user, StakeholderPermissions.PortalRole)) Check(await _users.AddToRoleAsync(user, StakeholderPermissions.PortalRole));
+                await _users.UpdateSecurityStampAsync(user);
+            });
+            await _log.WriteAsync(SecurityEventTypes.RolesChanged, actor.Name, user.Email, null, $"Linked to stakeholder {s.Code} {s.Name}.", actor.Ip);
+        }
+
+        public async Task UnlinkStakeholderAsync(int stakeholderId, ActorInfo actor)
+        {
+            var s = await StakeholderAsync(stakeholderId);
+            if (s.UserId is not Guid userId) throw new UserAdminException($"{s.Name} has no login.");
+            var user = await UserAsync(userId);
+            if (!await _db.Set<Employee>().AnyAsync(e => e.UserId == userId && !e.IsDeleted))
+                throw new UserAdminException("This login was made for the stakeholder. Disable it on its user page instead.");
+            await InTransactionAsync(async () =>
+            {
+                s.UnlinkUser(actor.Name);
+                await _db.SaveChangesAsync();
+                if (await _users.IsInRoleAsync(user, StakeholderPermissions.PortalRole)) Check(await _users.RemoveFromRoleAsync(user, StakeholderPermissions.PortalRole));
+                await _users.UpdateSecurityStampAsync(user);
+            });
+            await _log.WriteAsync(SecurityEventTypes.RolesChanged, actor.Name, user.Email, null, $"Unlinked from stakeholder {s.Code} {s.Name}.", actor.Ip);
         }
 
         private async Task InTransactionAsync(Func<Task> work)

@@ -1,0 +1,43 @@
+@model List<StakeholderListItemDto>
+@inject IAuthorizationService Auth
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Stakeholders";
+    var canManage = (await Auth.AuthorizeAsync(User, StakeholderPermissions.StakeholderManage)).Succeeded;
+    var show = ViewBag.Show as string;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-people"></i></span><div><h1 class="page-title">Stakeholders</h1><p class="page-subtitle text-muted">People who deposit money with the business: what they gave, what they took back and what is due.</p></div>
+    @if (canManage) { <div class="page-actions"><a class="btn btn-primary" asp-action="Create"><i class="bi bi-plus-lg"></i> New stakeholder</a></div> }
+</div>
+<partial name="_Alerts" />
+<form method="get" class="filter-bar">
+    <div class="input-icon grow"><i class="bi bi-search"></i><input name="term" value="@ViewBag.Term" class="form-control" placeholder="Name, code or phone" /></div>
+    <select name="show" class="form-select">
+        @foreach (var (value, text) in new[] { ("", "Active"), ("due", "With something due"), ("inactive", "Inactive"), ("all", "All") }) { <option value="@value" selected="@(value == (show ?? ""))">@text</option> }
+    </select>
+    <button class="btn btn-outline-secondary">Search</button>
+</form>
+<div class="table-responsive">
+<table class="table table-hover align-middle">
+    <thead><tr><th>Code</th><th>Name</th><th>Phone</th><th class="text-end">Monthly</th><th class="text-end">Deposited</th><th class="text-end">Withdrawn</th><th class="text-end">Balance</th><th class="text-end">Due</th><th>Login</th></tr></thead>
+    <tbody>
+    @foreach (var s in Model)
+    {
+        <tr class="@(s.IsActive ? "" : "row-muted")">
+            <td class="doc-no"><a asp-action="Details" asp-route-id="@s.Id">@s.Code</a></td>
+            <td>@s.Name @if (!s.IsActive) { <span class="badge text-bg-light border">inactive</span> }</td><td>@s.Phone</td>
+            <td class="text-end">@(s.Monthly is decimal m ? m.ToString("N2") : "open")</td>
+            <td class="text-end">@s.Deposited.ToString("N2")</td><td class="text-end">@s.Withdrawn.ToString("N2")</td>
+            <td class="text-end fw-semibold">@s.Balance.ToString("N2")</td>
+            <td class="text-end @(s.Overdue > 0 ? "text-danger" : "")">@(s.TotalDue == 0 ? "" : s.TotalDue.ToString("N2"))</td>
+            <td>@if (s.HasLogin) { <i class="bi bi-check2 text-success" title="Has a login"></i> }</td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="9" class="empty-state"><i class="bi bi-people"></i>No stakeholder.</td></tr> }
+    </tbody>
+    @if (Model.Count > 0)
+    {
+        <tfoot><tr class="fw-semibold"><td colspan="4" class="text-end">Total</td><td class="text-end">@Model.Sum(s => s.Deposited).ToString("N2")</td><td class="text-end">@Model.Sum(s => s.Withdrawn).ToString("N2")</td><td class="text-end">@Model.Sum(s => s.Balance).ToString("N2")</td><td class="text-end">@Model.Sum(s => s.TotalDue).ToString("N2")</td><td></td></tr></tfoot>
+    }
+</table>
+</div>

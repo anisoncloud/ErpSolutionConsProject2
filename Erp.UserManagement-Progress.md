@@ -10,7 +10,7 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
 6. HRM, CRM and Projects permissions.
 
 ## Decisions
-- **Every login belongs to an employee.** Administration > Users creates a login from an HRM employee who has none, and links `Employee.UserId`. HRM's own employee form still creates a login as well, in one transaction with the employee: both are made or neither (2026-12-22). There is no self-registration: `/Account/Register` was removed.
+- **Every login belongs to an employee, or since 2026-12-28 to an outside stakeholder** (made on the stakeholder's page, see the change log). Administration > Users creates a login from an HRM employee who has none, and links `Employee.UserId`. HRM's own employee form still creates a login as well, in one transaction with the employee: both are made or neither (2026-12-22). There is no self-registration: `/Account/Register` was removed.
 - **Permissions stay as they were:** one permission is one policy and one role claim (`permission`). `Erp.Infrastructure/Security/PermissionCatalog.cs` lists all of them, with readable labels. Administration has its own permissions in `Erp.Core/Security/AdminPermissions.cs`: `Admin.User.View`, `Admin.User.Manage`, `Admin.Role.Manage` and `Admin.Audit.View`.
 - **Standard roles** (`StandardRoles.cs`):
   - Admin
@@ -24,7 +24,7 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
 
   The seeder gives a standard role its permissions only once: when the role is created, or when it has no permission at all. After that, administrators own the role. Standard roles keep their names and cannot be deleted.
 - **Admin** is a system role. Its permissions are fixed to `PermissionCatalog.AdminDefaults`: everything, with self-approval only for Accounting vouchers, as Accounting has always seeded it.
-- **Separation of duties** (`SeparationOfDuties.cs`): 7 risky pairs, plus any self-approval permission. These are warnings on the user and role pages, not blocks. Admin users get no warnings.
+- **Separation of duties** (`SeparationOfDuties.cs`): 8 risky pairs, plus any self-approval permission. These are warnings on the user and role pages, not blocks. Admin users get no warnings.
 - **Security basics:**
   - Passwords need at least 8 characters, with a digit, an upper and a lower case letter.
   - Five wrong passwords lock the login for 15 minutes. An administrator can unlock it.
@@ -57,6 +57,12 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
 - In-memory tests cannot check transactions or the unique email index.
 
 ## Change log (newest first)
+
+### 2026-12-28: logins for outside stakeholders
+- New permissions `STK.*` and a standard role **Stakeholder** (only `STK.Portal.Own`). Finance Manager and Accountant get Stakeholders permissions in a new database; in an existing one tick them by hand.
+- `UserAdministrationService`: `CreateForStakeholderAsync` (a login for an outside person), `LinkStakeholderAsync` and `UnlinkStakeholderAsync` (an employee's existing login).
+- `RegisterOnlyFilter` became `SectionOnlyFilter`: it also holds an outside stakeholder to their own pages. Their login carries the claim `outside_stakeholder`, so taking the role away does not open HRM, CRM or Projects.
+- Migration `AddStakeholders`. Not committed yet.
 
 ### 2026-12-22 (HRM employee and login made together or not at all)
 - `Erp.Web/Areas/HRM/Controllers/EmployeeController.Create`: the login, its role and the HRM employee are made in one

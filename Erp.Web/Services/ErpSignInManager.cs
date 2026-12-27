@@ -2,6 +2,7 @@
 using Erp.Core.Identity;
 using Erp.Infrastructure.Data;
 using Erp.Modules.HRM.Entities;
+using Erp.Modules.Stakeholders.Entities;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -52,15 +53,20 @@ namespace Erp.Web.Services
     {
         public const string MustChangePasswordClaim = "must_change_password";
         public const string FullNameClaim = "full_name";
+        /// <summary>The login of a stakeholder who is not an employee. It holds them to their own pages even if their role is taken away.</summary>
+        public const string OutsideStakeholderClaim = "outside_stakeholder";
+        private readonly AppDbContext _db;
 
-        public ErpClaimsPrincipalFactory(UserManager<ApplicationUser> userManager, RoleManager<ApplicationRole> roleManager, IOptions<IdentityOptions> options)
-            : base(userManager, roleManager, options) { }
+        public ErpClaimsPrincipalFactory(UserManager<ApplicationUser> userManager, RoleManager<ApplicationRole> roleManager, IOptions<IdentityOptions> options, AppDbContext db)
+            : base(userManager, roleManager, options) => _db = db;
 
         protected override async Task<ClaimsIdentity> GenerateClaimsAsync(ApplicationUser user)
         {
             var identity = await base.GenerateClaimsAsync(user);
             if (user.MustChangePassword) identity.AddClaim(new Claim(MustChangePasswordClaim, "true"));
             if (!string.IsNullOrWhiteSpace(user.FullName)) identity.AddClaim(new Claim(FullNameClaim, user.FullName));
+            if (await _db.Set<Stakeholder>().AnyAsync(s => s.UserId == user.Id) && !await _db.Set<Employee>().AnyAsync(e => e.UserId == user.Id))
+                identity.AddClaim(new Claim(OutsideStakeholderClaim, "true"));
             return identity;
         }
     }

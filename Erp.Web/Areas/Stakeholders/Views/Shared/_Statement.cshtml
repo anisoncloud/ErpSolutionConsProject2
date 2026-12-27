@@ -1,0 +1,21 @@
+@* Model: the lines, and the controller and action each number opens. *@
+@model (List<StatementLineDto> Lines, string Controller, string Action)
+<div class="table-responsive">
+<table class="table table-sm align-middle">
+    <thead><tr><th>Date</th><th>Number</th><th>Details</th><th class="text-end">In</th><th class="text-end">Out</th><th class="text-end">Balance</th></tr></thead>
+    <tbody>
+    @foreach (var l in Model.Lines)
+    {
+        <tr>
+            <td class="muted-date">@l.Date.ToString("dd MMM yyyy")</td>
+            <td class="doc-no"><a asp-controller="@Model.Controller" asp-action="@Model.Action" asp-route-id="@l.EntryId">@l.Number</a></td>
+            <td>@l.Details</td>
+            <td class="text-end">@(l.In == 0 ? "" : l.In.ToString("N2"))</td>
+            <td class="text-end">@(l.Out == 0 ? "" : l.Out.ToString("N2"))</td>
+            <td class="text-end">@l.Balance.ToString("N2")</td>
+        </tr>
+    }
+    @if (Model.Lines.Count == 0) { <tr><td colspan="6" class="empty-state">Nothing recorded yet.</td></tr> }
+    </tbody>
+</table>
+</div>
