@@ -79,6 +79,8 @@ namespace Erp.Modules.Stakeholders.DTOs
         public DueSchedule Dues { get; set; } = new();
         public List<PlanDto> Plans { get; set; } = new();
         public List<StatementLineDto> Statement { get; set; } = new();
+        /// <summary>The stakeholder's own submissions that wait for the office or were refused lately; stakeholder pages only.</summary>
+        public List<EntryListItemDto> Submissions { get; set; } = new();
         /// <summary>Not posted yet; office only.</summary>
         public List<EntryListItemDto> Drafts { get; set; } = new();
     }
@@ -94,7 +96,15 @@ namespace Erp.Modules.Stakeholders.DTOs
         public string? Reference { get; set; }
         public decimal Amount { get; set; }
         public EntryStatus Status { get; set; }
+        public bool SubmittedByStakeholder { get; set; }
+        /// <summary>Why it was cancelled; for a submission this is what the stakeholder is told.</summary>
+        public string? CancelReason { get; set; }
     }
+
+    /// <summary>An uploaded file as it arrives; the entity checks what it really is.</summary>
+    public record SlipUpload(string? FileName, byte[] Content);
+
+    public record SlipFile(string FileName, string ContentType, byte[] Content);
 
     public class EntryEditDto
     {
@@ -111,6 +121,8 @@ namespace Erp.Modules.Stakeholders.DTOs
         public DepositUse Use { get; set; } = DepositUse.Extra;
         /// <summary>Chosen months, any day of each.</summary>
         public List<DateTime> Months { get; set; } = new();
+        public bool SubmittedByStakeholder { get; set; }
+        public bool HasSlip { get; set; }
     }
 
     public class EntryFormOptions

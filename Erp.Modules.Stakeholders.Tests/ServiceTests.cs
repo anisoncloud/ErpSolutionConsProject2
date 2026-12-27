@@ -256,6 +256,101 @@ namespace Erp.Modules.Stakeholders.Tests
             Assert.Null((await People().GetAsync(other))!.Profile.Phone);
         }
 
+        // ------------------------------------------------------------ deposit slips
+
+        private static readonly byte[] Jpeg = { 0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3 };
+        private static SlipUpload Slip(byte[]? content = null) => new("C:\\my photos\\bank<slip>.html", content ?? Jpeg);
+        private static EntryEditDto Submission(decimal amount = 500) => new()
+        {
+            Amount = amount, EntryDate = Today, Method = PaymentMethod.BankTransfer, Reference = "TT-9", AccountCode = "HACK", StakeholderId = 999, Notes = "x"
+        };
+
+        private async Task<(int Id, Guid Login)> WithLogin(string name)
+        {
+            var id = await Add(name);
+            var login = Guid.NewGuid();
+            using var db = Db();
+            db.Set<Stakeholder>().Single(s => s.Id == id).LinkUser(login, "t");
+            db.SaveChanges();
+            return (id, login);
+        }
+
+        [Fact]
+        public async Task A_submitted_deposit_counts_only_after_the_office_names_the_account_and_posts_it()
+        {
+            var (id, login) = await WithLogin("Mina");
+            await Portal(login).SubmitDepositAsync(Submission(), Slip());
+            var page = (await Portal(login).GetMineAsync())!;
+            var sent = Assert.Single(page.Submissions);
+            Assert.Equal((0m, 500m, EntryStatus.Draft), (page.Balance, sent.Amount, sent.Status));
+            Assert.Equal(1, await Entries().CountWaitingAsync());
+            Assert.Single(await Entries().ListAsync(waiting: true));
+
+            var seen = (await Entries().GetAsync(sent.Id))!;
+            Assert.Equal((id, "", null), (seen.StakeholderId, seen.AccountCode, seen.Notes));   // what the browser added is ignored
+            Assert.True(seen.HasSlip && seen.SubmittedByStakeholder);
+            await Refused(() => Entries().PostAsync(sent.Id), "choose the account");
+
+            var edit = (await Entries().GetForEditAsync(sent.Id))!;
+            edit.AccountCode = _cash;
+            await Entries().SaveAsync(edit);   // no new file: the slip stays
+            await Entries().PostAsync(sent.Id);
+            page = (await Portal(login).GetMineAsync())!;
+            Assert.Equal(500, page.Balance);
+            Assert.Empty(page.Submissions);
+            Assert.Equal(0, await Entries().CountWaitingAsync());
+            Assert.True((await Portal(login).GetMyReceiptAsync(sent.Id))!.HasSlip);
+        }
+
+        [Fact]
+        public async Task The_slip_is_required_and_must_really_be_a_photo_or_a_pdf()
+        {
+            var (_, login) = await WithLogin("Mina");
+            await Refused(() => Portal(login).SubmitDepositAsync(Submission(), null), "Attach the deposit slip");
+            await Refused(() => Portal(login).SubmitDepositAsync(Submission(), Slip("<html><script>"u8.ToArray())), "JPG or PNG photo, or a PDF");
+            var big = new byte[EntrySlip.MaxBytes + 1];
+            Jpeg.CopyTo(big, 0);
+            await Refused(() => Portal(login).SubmitDepositAsync(Submission(), Slip(big)), "up to 10 MB");
+            Assert.Empty((await Portal(login).GetMineAsync())!.Submissions);
+            await Portal(login).SubmitDepositAsync(Submission(), Slip());
+            var file = (await Entries().GetSlipAsync((await Entries().ListAsync()).Single().Id))!;
+            Assert.Equal(("bankslip.jpg", "image/jpeg"), (file.FileName, file.ContentType));
+        }
+
+        [Fact]
+        public async Task A_slip_is_open_to_its_owner_and_the_office_only()
+        {
+            var (mina, minaLogin) = await WithLogin("Mina");
+            var (_, karimLogin) = await WithLogin("Karim");
+            await Portal(minaLogin).SubmitDepositAsync(Submission(), Slip());
+            var id = (await Entries().ListAsync()).Single().Id;
+            Assert.NotNull(await Portal(minaLogin).GetMySlipAsync(id));
+            Assert.Null(await Portal(karimLogin).GetMySlipAsync(id));
+            await Refused(() => Portal(karimLogin).WithdrawSubmissionAsync(id), "not found");
+            await Refused(() => Entries(new TestUser(StakeholderPermissions.EntryView)).GetSlipAsync(id), "permission");
+            // An office draft with a slip stays hidden until it is posted.
+            var draft = await Entries().SaveAsync(Entry(mina, EntryType.Deposit, 5), Slip());
+            Assert.Null(await Portal(minaLogin).GetMySlipAsync(draft));
+            await Refused(() => Portal(minaLogin).WithdrawSubmissionAsync(draft), "not found");
+        }
+
+        [Fact]
+        public async Task A_refused_deposit_shows_its_reason_and_one_can_be_taken_back_until_decided()
+        {
+            var (_, login) = await WithLogin("Mina");
+            await Portal(login).SubmitDepositAsync(Submission(), Slip());
+            var id = (await Entries().ListAsync()).Single().Id;
+            await Entries().CancelAsync(id, "Not in our bank statement");
+            Assert.Equal("Not in our bank statement", Assert.Single((await Portal(login).GetMineAsync())!.Submissions).CancelReason);
+            await Refused(() => Portal(login).WithdrawSubmissionAsync(id), "already decided");
+            for (var i = 0; i < StakeholderPortalService.MaxWaiting; i++) await Portal(login).SubmitDepositAsync(Submission(), Slip());
+            await Refused(() => Portal(login).SubmitDepositAsync(Submission(), Slip()), "waiting for the office");
+            await Portal(login).WithdrawSubmissionAsync((await Entries().ListAsync(waiting: true)).First().Id);
+            // Four still waiting and the refused one; the one taken back is gone from the list.
+            Assert.Equal(StakeholderPortalService.MaxWaiting, (await Portal(login).GetMineAsync())!.Submissions.Count);
+            await Portal(login).SubmitDepositAsync(Submission(), Slip());
+        }
+
         [Fact]
         public async Task The_seeder_adds_the_deposits_account_once()
         {

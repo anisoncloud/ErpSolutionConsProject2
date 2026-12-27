@@ -15,13 +15,17 @@ namespace Erp.Modules.Stakeholders.Services
     /// </summary>
     public interface IStakeholderEntryService
     {
-        Task<List<EntryListItemDto>> ListAsync(EntryType? type = null, EntryStatus? status = null, DateTime? from = null, DateTime? to = null, string? term = null);
+        Task<List<EntryListItemDto>> ListAsync(EntryType? type = null, EntryStatus? status = null, DateTime? from = null, DateTime? to = null, string? term = null, bool waiting = false);
+        /// <summary>Submissions of stakeholders that the office has not decided on.</summary>
+        Task<int> CountWaitingAsync();
+        Task<SlipFile?> GetSlipAsync(int id);
         Task<EntryDetailsDto?> GetAsync(int id);
         /// <summary>A new entry with sensible defaults.</summary>
         Task<EntryEditDto> NewAsync(int stakeholderId, EntryType type);
         Task<EntryEditDto?> GetForEditAsync(int id);
         Task<EntryFormOptions> FormOptionsAsync(int stakeholderId, EntryType type);
-        Task<int> SaveAsync(EntryEditDto dto);
+        /// <summary>A slip replaces the one on the entry; without one the entry keeps what it has.</summary>
+        Task<int> SaveAsync(EntryEditDto dto, SlipUpload? slip = null);
         Task PostAsync(int id);
         /// <summary>Sends the journal of a posted entry that has none in Accounting (e.g. its draft was deleted there).</summary>
         Task SendToAccountingAsync(int id);
@@ -56,13 +60,14 @@ namespace Erp.Modules.Stakeholders.Services
 
         // ================================================================== reading
 
-        public async Task<List<EntryListItemDto>> ListAsync(EntryType? type = null, EntryStatus? status = null, DateTime? from = null, DateTime? to = null, string? term = null)
+        public async Task<List<EntryListItemDto>> ListAsync(EntryType? type = null, EntryStatus? status = null, DateTime? from = null, DateTime? to = null, string? term = null, bool waiting = false)
         {
             _user.Require(StakeholderPermissions.EntryView);
             var q = from e in _uow.StakeholderEntries.Query().AsNoTracking()
                     join s in _uow.Stakeholders.Query() on e.StakeholderId equals s.Id
                     where !e.IsDeleted
                     select new { e, s };
+            if (waiting) q = q.Where(x => x.e.SubmittedByStakeholder && x.e.Status == EntryStatus.Draft);
             if (type is EntryType ty) q = q.Where(x => x.e.Type == ty);
             if (status is EntryStatus st) q = q.Where(x => x.e.Status == st);
             if (from is DateTime f) q = q.Where(x => x.e.EntryDate >= f.Date);
@@ -74,6 +79,18 @@ namespace Erp.Modules.Stakeholders.Services
             }
             var rows = await q.OrderByDescending(x => x.e.EntryDate).ThenByDescending(x => x.e.Id).Take(500).ToListAsync();
             return rows.Select(x => StakeholderShared.ToListItem(x.e, $"{x.s.Code} - {x.s.Name}")).ToList();
+        }
+
+        public Task<int> CountWaitingAsync()
+        {
+            _user.Require(StakeholderPermissions.EntryView);
+            return _uow.StakeholderEntries.Query().CountAsync(e => e.SubmittedByStakeholder && e.Status == EntryStatus.Draft && !e.IsDeleted);
+        }
+
+        public Task<SlipFile?> GetSlipAsync(int id)
+        {
+            _user.Require(StakeholderPermissions.EntryView);
+            return StakeholderShared.SlipAsync(_uow, id);
         }
 
         public async Task<EntryDetailsDto?> GetAsync(int id)
@@ -116,14 +133,9 @@ namespace Erp.Modules.Stakeholders.Services
         {
             _user.Require(StakeholderPermissions.EntryManage);
             var s = await StakeholderAsync(stakeholderId);
-            var account = await AccountAsync(stakeholderId);
-            var posted = await PostedAsync(account.Id);
-            var dues = DueCalculator.Build(account.Plans, posted, DateTime.Today, showAhead: 12);
-            return new EntryFormOptions
-            {
-                StakeholderLabel = $"{s.Code} - {s.Name}", Balance = posted.Sum(e => e.Signed), HasPlan = dues.Months.Count > 0,
-                TotalDue = dues.TotalDue, OpenMonths = dues.Months.Where(m => m.Remaining > 0).ToList(), Accounts = await AccountsAsync(type)
-            };
+            var options = await StakeholderShared.FormOptionsAsync(_uow, s);
+            options.Accounts = await AccountsAsync(type);
+            return options;
         }
 
         public async Task<EntryEditDto> NewAsync(int stakeholderId, EntryType type)
@@ -145,7 +157,8 @@ namespace Erp.Modules.Stakeholders.Services
             return e is null ? null : new EntryEditDto
             {
                 Id = e.Id, Number = e.Number, Type = e.Type, StakeholderId = e.StakeholderId, EntryDate = e.EntryDate, Amount = e.Amount,
-                AccountCode = e.AccountCode, Method = e.Method, Reference = e.Reference, Notes = e.Notes, Use = e.Use, Months = e.Months.ToList()
+                AccountCode = e.AccountCode, Method = e.Method, Reference = e.Reference, Notes = e.Notes, Use = e.Use, Months = e.Months.ToList(),
+                SubmittedByStakeholder = e.SubmittedByStakeholder, HasSlip = await _uow.EntrySlips.ExistsAsync(x => x.EntryId == id)
             };
         }
 
@@ -165,9 +178,10 @@ namespace Erp.Modules.Stakeholders.Services
             await _uow.StakeholderEntries.Query().FirstOrDefaultAsync(e => e.Id == id && !e.IsDeleted)
             ?? throw new StakeholderDomainException("The entry was not found.");
 
-        public async Task<int> SaveAsync(EntryEditDto dto)
+        public async Task<int> SaveAsync(EntryEditDto dto, SlipUpload? slip = null)
         {
             _user.Require(StakeholderPermissions.EntryManage);
+            if (slip is not null) EntrySlip.Check(slip.Content);
             var today = DateTime.Today;
             var by = _user.UserName;
             return await StakeholderShared.InTransactionAsync(_uow, async () =>
@@ -188,7 +202,7 @@ namespace Erp.Modules.Stakeholders.Services
                                ? $"Account {code} cannot be used for the other side of an opening balance."
                                : $"Account {code} is not an active cash or bank account.");
                 var input = new EntryInput(dto.EntryDate, dto.Amount, code, dto.Method, dto.Reference, dto.Notes, dto.Use, dto.Months);
-                CheckPlan(account, type, input, today);
+                StakeholderShared.CheckPlan(account, type, input, today);
 
                 if (entry is null)
                 {
@@ -201,18 +215,14 @@ namespace Erp.Modules.Stakeholders.Services
                 }
                 else entry.Update(input, today, by);
                 await _uow.SaveChangesAsync();
+                if (slip is not null)
+                {
+                    if (await _uow.EntrySlips.Query().FirstOrDefaultAsync(x => x.EntryId == entry.Id) is { } old) old.Replace(slip.FileName, slip.Content, by);
+                    else await _uow.EntrySlips.AddAsync(EntrySlip.Create(entry.Id, slip.FileName, slip.Content, by));
+                    await _uow.SaveChangesAsync();
+                }
                 return entry.Id;
             });
-        }
-
-        private static void CheckPlan(StakeholderAccount account, EntryType type, EntryInput input, DateTime today)
-        {
-            if (type != EntryType.Deposit || input.Use == DepositUse.Extra) return;
-            if (account.Plans.Count == 0) throw new StakeholderDomainException("There is no monthly plan, so this can only be an open deposit.");
-            var limit = StakeholderAccount.MonthOf(today).AddMonths(DueCalculator.MaxMonthsAhead);
-            if (input.Use != DepositUse.ChosenMonths) return;
-            foreach (var m in (input.Months ?? Array.Empty<DateTime>()).Select(StakeholderAccount.MonthOf))
-                if (m > limit || !account.Plans.Any(p => p.Covers(m))) throw new StakeholderDomainException($"{m:MMMM yyyy} is not in the monthly plan.");
         }
 
         // ================================================================== posting
@@ -240,7 +250,7 @@ namespace Erp.Modules.Stakeholders.Services
                 var entry = await LoadAsync(id);
                 _user.Require(PostPermission(entry.Type));
                 var account = await AccountAsync(entry.StakeholderId);
-                CheckPlan(account, entry.Type, new EntryInput(entry.EntryDate, entry.Amount, entry.AccountCode, entry.Method, null, null, entry.Use, entry.Months), DateTime.Today);
+                StakeholderShared.CheckPlan(account, entry.Type, new EntryInput(entry.EntryDate, entry.Amount, entry.AccountCode, entry.Method, null, null, entry.Use, entry.Months), DateTime.Today);
                 CheckHistory((await PostedAsync(account.Id)).Append(entry), "There is not enough money for this withdrawal.");
                 entry.MarkPosted(by, DateTime.UtcNow);
                 account.Touch(by);   // renews its row version: two posts at the same moment cannot both pass the balance check

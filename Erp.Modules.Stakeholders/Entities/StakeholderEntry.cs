@@ -22,7 +22,9 @@ namespace Erp.Modules.Stakeholders.Entities
         public int AccountId { get; private set; }
         public DateTime EntryDate { get; private set; }
         public decimal Amount { get; private set; }
-        /// <summary>The cash or bank account the money went to or came from. For an opening balance, the other side of its journal.</summary>
+        /// <summary>Sent in by the stakeholder from their own login; the office checks it, names the account and posts it.</summary>
+        public bool SubmittedByStakeholder { get; private set; }
+        /// <summary>The cash or bank account the money went to or came from. Empty on a stakeholder's submission until the office fills it in. For an opening balance, the other side of its journal.</summary>
         public string AccountCode { get; private set; } = string.Empty;
         public PaymentMethod Method { get; private set; }
         public string? Reference { get; private set; }
@@ -55,7 +57,25 @@ namespace Erp.Modules.Stakeholders.Entities
             return e;
         }
 
+        /// <summary>A deposit the stakeholder says they made. It has no account yet and counts for nothing until the office posts it.</summary>
+        public static StakeholderEntry Submit(string number, int stakeholderId, int accountId, EntryInput input, DateTime today, string? by)
+        {
+            var e = new StakeholderEntry
+            {
+                Number = Text.Required(number, "The number", 30), Type = EntryType.Deposit, StakeholderId = stakeholderId, AccountId = accountId,
+                SubmittedByStakeholder = true, CreatedBy = by
+            };
+            e.Set(input, today, by);
+            return e;
+        }
+
         public void Update(EntryInput i, DateTime today, string? by)
+        {
+            Text.Required(i.AccountCode, Type == EntryType.Opening ? "The account for the other side" : "The cash or bank account", 50);
+            Set(i, today, by);
+        }
+
+        private void Set(EntryInput i, DateTime today, string? by)
         {
             RequireDraft();
             if (i.Date.Date > today.Date) throw new StakeholderDomainException("The date cannot be in the future.");
@@ -65,7 +85,7 @@ namespace Erp.Modules.Stakeholders.Entities
             if (!Enum.IsDefined(i.Method) || !Enum.IsDefined(i.Use)) throw new StakeholderDomainException("Choose how it was paid and what it is for.");
             EntryDate = i.Date.Date;
             Amount = amount;
-            AccountCode = Text.Required(i.AccountCode, Type == EntryType.Opening ? "The account for the other side" : "The cash or bank account", 50);
+            AccountCode = Text.Optional(i.AccountCode, "The account", 50) ?? string.Empty;
             Method = i.Method;
             Reference = Text.Optional(i.Reference, "The reference", 100);
             Notes = Text.Optional(i.Notes, "The notes", 300);
@@ -89,6 +109,7 @@ namespace Erp.Modules.Stakeholders.Entities
         public void MarkPosted(string? by, DateTime now)
         {
             RequireDraft();
+            if (AccountCode.Length == 0) throw new StakeholderDomainException("First check the slip and choose the account that received the money (Check and post).");
             Status = EntryStatus.Posted;
             PostedBy = by;
             PostedAt = now;

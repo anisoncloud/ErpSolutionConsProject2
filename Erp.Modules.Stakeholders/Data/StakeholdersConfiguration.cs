@@ -9,6 +9,7 @@ namespace Erp.Modules.Stakeholders.Data
         IEntityTypeConfiguration<StakeholderAccount>,
         IEntityTypeConfiguration<DepositPlan>,
         IEntityTypeConfiguration<StakeholderEntry>,
+        IEntityTypeConfiguration<EntrySlip>,
         IEntityTypeConfiguration<StakeholderSequence>,
         IEntityTypeConfiguration<StakeholderSetting>
     {
@@ -89,6 +90,18 @@ namespace Erp.Modules.Stakeholders.Data
             b.HasIndex(x => x.AccountId, "IX_Entry_Opening").IsUnique().HasFilter("[Type] = 1 AND [Status] IN (1, 2)");
             b.HasOne<StakeholderAccount>().WithMany().HasForeignKey(x => x.AccountId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne<Stakeholder>().WithMany().HasForeignKey(x => x.StakeholderId).OnDelete(DeleteBehavior.Restrict);
+        }
+
+        public void Configure(EntityTypeBuilder<EntrySlip> b)
+        {
+            b.ToTable("EntrySlip", Schema);
+            b.Property(x => x.FileName).HasMaxLength(100).IsRequired();
+            b.Property(x => x.ContentType).HasMaxLength(50).IsRequired();
+            b.Property(x => x.Content).IsRequired();
+            b.Property(x => x.CreatedBy).HasMaxLength(256);
+            b.Property(x => x.UpdatedBy).HasMaxLength(256);
+            b.HasIndex(x => x.EntryId).IsUnique();
+            b.HasOne<StakeholderEntry>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Restrict);
         }
 
         public void Configure(EntityTypeBuilder<StakeholderSequence> b)

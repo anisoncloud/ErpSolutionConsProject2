@@ -14,22 +14,24 @@
     <div class="ms-auto d-flex gap-2">
         <a class="btn btn-outline-secondary btn-sm" asp-controller="Stakeholder" asp-action="Details" asp-route-id="@Model.StakeholderId">@Model.StakeholderName</a>
         @if (posted) { <button class="btn btn-outline-primary btn-sm" onclick="window.print()">Print receipt</button> }
-        @if (canManage && draft) { <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> Edit</a> }
-        @if (canPost && draft)
+        @if (canManage && draft) { <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id"><i class="bi bi-pencil"></i> @(Model.SubmittedByStakeholder ? "Check and post" : "Edit")</a> }
+        @if (canPost && draft && !string.IsNullOrEmpty(Model.AccountCode))
         {
             <form asp-action="Post" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('It will count in the balance and its journal goes to Accounting. Continue?')"><button class="btn btn-success btn-sm"><i class="bi bi-check2-all"></i> @(Model.Type == EntryType.Withdrawal ? "Approve" : "Post")</button></form>
         }
     </div>
 </div>
 <partial name="_Alerts" />
+@if (draft && Model.SubmittedByStakeholder) { <div class="alert alert-info">Sent by the stakeholder and waiting for the office. Open the slip and compare it with your bank or cash book before posting.</div> }
 @if (!posted) { <div class="alert alert-secondary">@(draft ? "This is a draft: it does not count in the balance and is not a receipt yet." : $"This was {Model.Status.ToString().ToLowerInvariant()} and does not count in the balance.")</div> }
 <partial name="_Receipt" model="Model" />
 
 <div class="d-print-none">
     <div class="section-title"><i class="bi bi-building"></i> Office</div>
     <dl class="row" style="max-width:56rem">
-        <dt class="col-sm-3">@(Model.Type switch { EntryType.Opening => "Other side", EntryType.Withdrawal => "Paid from", _ => "Received into" })</dt><dd class="col-sm-9">@Model.AccountCode @(Model.AccountName is null ? "" : "- " + Model.AccountName)</dd>
+        <dt class="col-sm-3">@(Model.Type switch { EntryType.Opening => "Other side", EntryType.Withdrawal => "Paid from", _ => "Received into" })</dt><dd class="col-sm-9">@(string.IsNullOrEmpty(Model.AccountCode) ? "Not chosen yet" : Model.AccountCode) @(Model.AccountName is null ? "" : "- " + Model.AccountName)</dd>
         @if (Model.Type == EntryType.Deposit) { <dt class="col-sm-3">For</dt><dd class="col-sm-9">@use</dd> }
+        @if (Model.Type != EntryType.Opening) { <dt class="col-sm-3">Slip</dt><dd class="col-sm-9">@if (Model.HasSlip) { <a asp-action="Slip" asp-route-id="@Model.Id" target="_blank" rel="noopener"><i class="bi bi-paperclip"></i> Open the slip</a> } else { <span class="text-muted">None attached</span> }</dd> }
         @if (Model.Notes != null) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
         <dt class="col-sm-3">Entered by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
         @if (Model.PostedBy != null) { <dt class="col-sm-3">@(Model.Type == EntryType.Withdrawal ? "Approved by" : "Posted by")</dt><dd class="col-sm-9">@Model.PostedBy (@Model.PostedAt?.ToLocalTime().ToString("dd MMM yyyy"))</dd> }
@@ -51,7 +53,7 @@
     </dl>
     @if (canManage && draft)
     {
-        <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem"><input name="reason" class="form-control form-control-sm" placeholder="Reason for cancelling" required /><button class="btn btn-outline-danger btn-sm text-nowrap">Cancel entry</button></form>
+        <form asp-action="Cancel" asp-route-id="@Model.Id" method="post" class="d-flex gap-2 mt-3" style="max-width:36rem"><input name="reason" class="form-control form-control-sm" placeholder="@(Model.SubmittedByStakeholder ? "Why it is not accepted (the stakeholder sees this)" : "Reason for cancelling")" required /><button class="btn btn-outline-danger btn-sm text-nowrap">@(Model.SubmittedByStakeholder ? "Do not accept" : "Cancel entry")</button></form>
     }
     @if (canPost && posted)
     {

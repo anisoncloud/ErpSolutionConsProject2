@@ -35,7 +35,7 @@
 {
     <div class="section-title d-print-none"><i class="bi bi-hourglass-split"></i> Not posted yet</div>
     <table class="table table-sm align-middle d-print-none" style="max-width:48rem"><tbody>
-        @foreach (var d in Model.Drafts) { <tr><td class="muted-date">@d.Date.ToString("dd MMM yyyy")</td><td class="doc-no"><a asp-controller="Entry" asp-action="Details" asp-route-id="@d.Id">@d.Number</a></td><td>@d.Type</td><td class="text-end">@d.Amount.ToString("N2")</td></tr> }
+        @foreach (var d in Model.Drafts) { <tr><td class="muted-date">@d.Date.ToString("dd MMM yyyy")</td><td class="doc-no"><a asp-controller="Entry" asp-action="Details" asp-route-id="@d.Id">@d.Number</a></td><td>@d.Type @if (d.SubmittedByStakeholder) { <span class="badge text-bg-warning">sent by stakeholder</span> }</td><td class="text-end">@d.Amount.ToString("N2")</td></tr> }
     </tbody></table>
 }
 

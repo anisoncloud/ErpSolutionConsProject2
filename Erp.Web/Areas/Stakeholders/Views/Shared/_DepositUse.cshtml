@@ -1,0 +1,45 @@
+@* Which months a deposit is for. ViewBag.Options holds the unpaid months; the amount box has the id "amount". *@
+@model EntryEditDto
+@{
+    var o = (EntryFormOptions)ViewBag.Options;
+    var chosen = Model.Months.Select(m => (m.Year, m.Month)).ToHashSet();
+    var listed = o.OpenMonths.Select(m => (m.Month.Year, m.Month.Month)).ToHashSet();
+}
+        <div class="col-12">
+            <label class="form-label">This money is for</label>
+            @foreach (var (value, text) in new[] { (DepositUse.OldestDues, "Monthly dues: the oldest unpaid month first, then later months in advance"), (DepositUse.ChosenMonths, "The months I choose (anything left goes to the oldest unpaid month)"), (DepositUse.Extra, "An extra deposit, not for the monthly dues") })
+            {
+                <div class="form-check"><input class="form-check-input use" type="radio" name="Use" value="@value" id="use-@value" checked="@(Model.Use == value)" /><label class="form-check-label" for="use-@value">@text</label></div>
+            }
+            <div id="months" class="row g-1 mt-1 ms-3" hidden>
+                @foreach (var m in o.OpenMonths)
+                {
+                    <div class="col-md-4 col-sm-6"><div class="form-check">
+                        <input class="form-check-input month" type="checkbox" name="Months" value="@m.Month.ToString("yyyy-MM-dd")" data-left="@m.Remaining.ToString(System.Globalization.CultureInfo.InvariantCulture)" id="m-@m.Month.ToString("yyyyMM")" checked="@chosen.Contains((m.Month.Year, m.Month.Month))" />
+                        <label class="form-check-label" for="m-@m.Month.ToString("yyyyMM")">@m.Month.ToString("MMM yyyy") <span class="text-muted small">@m.Remaining.ToString("N2")</span>@if (m.Status == DueStatus.Overdue) { <span class="badge text-bg-danger">overdue</span> }</label>
+                    </div></div>
+                }
+                @foreach (var m in Model.Months.Where(m => !listed.Contains((m.Year, m.Month))))
+                {
+                    <div class="col-md-4 col-sm-6"><div class="form-check"><input class="form-check-input month" type="checkbox" name="Months" value="@m.ToString("yyyy-MM-dd")" data-left="0" checked id="m-@m.ToString("yyyyMM")" /><label class="form-check-label" for="m-@m.ToString("yyyyMM")">@m.ToString("MMM yyyy") <span class="text-muted small">already paid</span></label></div></div>
+                }
+            </div>
+        </div>
+<script>
+(function () {
+    const box = document.getElementById('months'), amount = document.getElementById('amount');
+    if (!box) return;
+    const months = [...box.querySelectorAll('.month')];
+    const show = () => {
+        const on = document.querySelector('.use:checked')?.value === 'ChosenMonths';
+        box.hidden = !on;
+        months.forEach(m => m.disabled = !on);
+    };
+    document.querySelectorAll('.use').forEach(r => r.addEventListener('change', show));
+    months.forEach(m => m.addEventListener('change', () => {
+        const total = months.filter(x => x.checked).reduce((t, x) => t + Number(x.dataset.left), 0);
+        if (total > 0) amount.value = Math.round(total * 100) / 100;
+    }));
+    show();
+})();
+</script>

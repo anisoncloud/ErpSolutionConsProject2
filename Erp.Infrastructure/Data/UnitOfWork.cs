@@ -132,6 +132,8 @@ namespace Erp.Infrastructure.Data
         public IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderAccount> StakeholderAccounts => _stkStakeholderAccounts ??= new GenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderAccount>(_context);
         private IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderEntry>? _stkStakeholderEntries;
         public IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderEntry> StakeholderEntries => _stkStakeholderEntries ??= new GenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderEntry>(_context);
+        private IGenericRepository<Erp.Modules.Stakeholders.Entities.EntrySlip>? _stkEntrySlips;
+        public IGenericRepository<Erp.Modules.Stakeholders.Entities.EntrySlip> EntrySlips => _stkEntrySlips ??= new GenericRepository<Erp.Modules.Stakeholders.Entities.EntrySlip>(_context);
         private IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderSequence>? _stkStakeholderSequences;
         public IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderSequence> StakeholderSequences => _stkStakeholderSequences ??= new GenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderSequence>(_context);
         private IGenericRepository<Erp.Modules.Stakeholders.Entities.StakeholderSetting>? _stkStakeholderSettings;

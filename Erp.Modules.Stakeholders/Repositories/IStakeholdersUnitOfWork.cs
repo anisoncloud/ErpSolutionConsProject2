@@ -8,6 +8,7 @@ namespace Erp.Modules.Stakeholders.Repositories
         IGenericRepository<Stakeholder> Stakeholders { get; }
         IGenericRepository<StakeholderAccount> StakeholderAccounts { get; }
         IGenericRepository<StakeholderEntry> StakeholderEntries { get; }
+        IGenericRepository<EntrySlip> EntrySlips { get; }
         IGenericRepository<StakeholderSequence> StakeholderSequences { get; }
         IGenericRepository<StakeholderSetting> StakeholderSettings { get; }
     }

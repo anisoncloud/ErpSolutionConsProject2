@@ -117,8 +117,34 @@ namespace Erp.Modules.Stakeholders.Services
         public static EntryListItemDto ToListItem(StakeholderEntry e, string label) => new()
         {
             Id = e.Id, Number = e.Number, Type = e.Type, Date = e.EntryDate, StakeholderId = e.StakeholderId, StakeholderLabel = label,
-            Reference = e.Reference, Amount = e.Amount, Status = e.Status
+            Reference = e.Reference, Amount = e.Amount, Status = e.Status, SubmittedByStakeholder = e.SubmittedByStakeholder, CancelReason = e.CancelReason
         };
+
+        public static void CheckPlan(StakeholderAccount account, EntryType type, EntryInput input, DateTime today)
+        {
+            if (type != EntryType.Deposit || input.Use == DepositUse.Extra) return;
+            if (account.Plans.Count == 0) throw new StakeholderDomainException("There is no monthly plan, so this can only be an open deposit.");
+            var limit = StakeholderAccount.MonthOf(today).AddMonths(DueCalculator.MaxMonthsAhead);
+            if (input.Use != DepositUse.ChosenMonths) return;
+            foreach (var m in (input.Months ?? Array.Empty<DateTime>()).Select(StakeholderAccount.MonthOf))
+                if (m > limit || !account.Plans.Any(p => p.Covers(m))) throw new StakeholderDomainException($"{m:MMMM yyyy} is not in the monthly plan.");
+        }
+
+        public static async Task<EntryFormOptions> FormOptionsAsync(IStakeholdersUnitOfWork uow, Stakeholder s)
+        {
+            var account = await uow.StakeholderAccounts.Query().AsNoTracking().Include(a => a.Plans)
+                .FirstAsync(a => a.StakeholderId == s.Id && a.Kind == StakeholderAccountKind.Deposit);
+            var posted = await uow.StakeholderEntries.Query().AsNoTracking().Where(e => e.AccountId == account.Id && e.Status == EntryStatus.Posted).ToListAsync();
+            var dues = DueCalculator.Build(account.Plans, posted, DateTime.Today, showAhead: 12);
+            return new EntryFormOptions
+            {
+                StakeholderLabel = $"{s.Code} - {s.Name}", Balance = posted.Sum(e => e.Signed), HasPlan = dues.Months.Count > 0,
+                TotalDue = dues.TotalDue, OpenMonths = dues.Months.Where(m => m.Remaining > 0).ToList()
+            };
+        }
+
+        public static Task<SlipFile?> SlipAsync(IStakeholdersUnitOfWork uow, int entryId) =>
+            uow.EntrySlips.Query().AsNoTracking().Where(x => x.EntryId == entryId).Select(x => new SlipFile(x.FileName, x.ContentType, x.Content)).FirstOrDefaultAsync();
 
         public static async Task<EntryDetailsDto> BuildEntryAsync(IStakeholdersUnitOfWork uow, StakeholderEntry e, Stakeholder s, DateTime today)
         {
@@ -128,6 +154,7 @@ namespace Erp.Modules.Stakeholders.Services
                 AccountCode = e.AccountCode, Method = e.Method, Reference = e.Reference, Notes = e.Notes, Use = e.Use, Months = e.Months.ToList(),
                 Status = e.Status, StakeholderCode = s.Code, StakeholderName = s.Name, StakeholderPhone = s.Phone, CreatedBy = e.CreatedBy,
                 PostedBy = e.PostedBy, PostedAt = e.PostedAt, CancelReason = e.CancelReason, ReversalReason = e.ReversalReason,
+                SubmittedByStakeholder = e.SubmittedByStakeholder, HasSlip = await uow.EntrySlips.ExistsAsync(x => x.EntryId == e.Id),
                 ReceiptHeading = (await uow.StakeholderSettings.Query().AsNoTracking().FirstOrDefaultAsync())?.ReceiptHeading
             };
             if (e.Status == EntryStatus.Posted && e.IsForDues)

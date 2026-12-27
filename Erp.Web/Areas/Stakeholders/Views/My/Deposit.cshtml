@@ -1,0 +1,20 @@
+@model EntryEditDto
+@{
+    Layout = "_Layout";
+    ViewData["Title"] = "Add a deposit";
+    var o = (EntryFormOptions)ViewBag.Options;
+}
+<div class="page-header"><span class="page-icon"><i class="bi bi-upload"></i></span><div><h1 class="page-title">Add a deposit</h1><p class="page-subtitle text-muted">Pay first, then enter it here with the slip. The office checks it before it is added to your balance.@(o.HasPlan ? " Due now: " + o.TotalDue.ToString("N2") + "." : "")</p></div></div>
+<form method="post" asp-action="Deposit" enctype="multipart/form-data" class="row g-3" style="max-width:56rem">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <div class="col-md-4"><label class="form-label">Date you paid</label><input name="EntryDate" type="date" value="@Model.EntryDate.ToString("yyyy-MM-dd")" max="@DateTime.Today.ToString("yyyy-MM-dd")" class="form-control" required /></div>
+    <div class="col-md-4"><label class="form-label">Amount</label><input name="Amount" id="amount" value="@(Model.Amount == 0 ? "" : Model.Amount.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" class="form-control text-end" inputmode="decimal" required /></div>
+    <div class="col-md-4"></div>
+    @if (o.HasPlan) { <partial name="_DepositUse" model="Model" /> }
+    <div class="col-md-4"><label class="form-label">Paid by</label>
+        <select name="Method" class="form-select">@foreach (var (value, text) in new[] { (PaymentMethod.BankTransfer, "Bank deposit or transfer"), (PaymentMethod.MobileBanking, "Mobile banking"), (PaymentMethod.Cheque, "Cheque"), (PaymentMethod.Cash, "Cash at the office") }) { <option value="@value" selected="@(value == Model.Method)">@text</option> }</select></div>
+    <div class="col-md-8"><label class="form-label">Slip or transaction number</label><input name="Reference" value="@Model.Reference" class="form-control" maxlength="100" /></div>
+    <div class="col-12"><label class="form-label">Deposit slip</label><input name="slip" type="file" class="form-control" accept="image/jpeg,image/png,application/pdf" required />
+        <div class="form-text">Required. A clear photo (JPG, PNG) or a PDF, up to 10 MB.</div></div>
+    <div class="col-12 form-actions"><button class="btn btn-primary"><i class="bi bi-send"></i> Send to the office</button> <a class="btn btn-outline-secondary" asp-action="Index">Cancel</a></div>
+</form>

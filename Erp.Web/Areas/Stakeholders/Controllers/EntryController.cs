@@ -5,6 +5,7 @@ using Erp.Modules.Stakeholders.Security;
 using Erp.Modules.Stakeholders.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Erp.Web.Services;
 
 namespace Erp.Web.Areas.Stakeholders.Controllers
 {
@@ -17,15 +18,20 @@ namespace Erp.Web.Areas.Stakeholders.Controllers
         public EntryController(IStakeholderEntryService entries) => _entries = entries;
 
         [HttpGet]
-        public async Task<IActionResult> Index(EntryType? type, EntryStatus? status, DateTime? from, DateTime? to, string? term)
+        public async Task<IActionResult> Index(EntryType? type, EntryStatus? status, DateTime? from, DateTime? to, string? term, bool waiting = false)
         {
             ViewBag.Type = type;
             ViewBag.Status = status;
             ViewBag.From = from;
             ViewBag.To = to;
             ViewBag.Term = term;
-            return View(await _entries.ListAsync(type, status, from, to, term));
+            ViewBag.Waiting = waiting;
+            ViewBag.WaitingCount = await _entries.CountWaitingAsync();
+            return View(await _entries.ListAsync(type, status, from, to, term, waiting));
         }
+
+        [HttpGet]
+        public async Task<IActionResult> Slip(int id) => this.SlipFile(await _entries.GetSlipAsync(id));
 
         [HttpGet]
         public async Task<IActionResult> Details(int id)
@@ -55,17 +61,21 @@ namespace Erp.Web.Areas.Stakeholders.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = StakeholderPermissions.EntryManage)]
-        public async Task<IActionResult> Save(EntryEditDto dto, bool post = false)
+        [RequestSizeLimit(SlipFiles.RequestLimit)]
+        public async Task<IActionResult> Save(EntryEditDto dto, IFormFile? slip, bool post = false)
         {
             int id;
             try
             {
                 if (!ModelState.IsValid) throw new StakeholderDomainException("Check the amount and the date.");
-                id = await _entries.SaveAsync(dto);
+                id = await _entries.SaveAsync(dto, await slip.ReadSlipAsync());
             }
             catch (StakeholderDomainException ex)
             {
                 ModelState.AddModelError("", ex.Message);
+                // What the browser sent back does not say this; read it again so the page still shows the slip.
+                if (dto.Id != 0 && await _entries.GetForEditAsync(dto.Id) is { } saved)
+                    (dto.Number, dto.SubmittedByStakeholder, dto.HasSlip) = (saved.Number, saved.SubmittedByStakeholder, saved.HasSlip);
                 try { ViewBag.Options = await _entries.FormOptionsAsync(dto.StakeholderId, dto.Type); }
                 catch (StakeholderDomainException) { return NotFound(); }
                 return View("Form", dto);
