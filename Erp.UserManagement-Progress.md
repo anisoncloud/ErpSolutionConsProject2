@@ -64,7 +64,7 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
 - Menu, home page and overview tiles are built from the pages' own policies. An outside stakeholder's home is My deposits, with an Expense report button for those who may open the construction reports; contact details and password are on their own page, My profile. `if-allowed` on a link shows plain text, or nothing, to someone who cannot open it.
 - New standard role **Construction Viewer** (`CON.Report.View`, `CON.Expense.View`) for stakeholders who may follow the building work.
 - Stakeholders no longer send in their own deposits: that needs the new `STK.Portal.Deposit`, which only Admin holds. Ticking it for the Stakeholder role turns it on.
-- No migration. Not committed yet.
+- No migration. Commit `6584b29`.
 
 ### 2026-12-28: logins for outside stakeholders
 - New permissions `STK.*` and a standard role **Stakeholder** (only `STK.Portal.Own`). Finance Manager and Accountant get Stakeholders permissions in a new database; in an existing one tick them by hand.

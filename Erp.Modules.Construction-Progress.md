@@ -83,7 +83,7 @@ monthly salary sheet. There is no separate spec file; the agreed plan is summari
 - New permission `CON.Report.View` opens the reports without the projects (`CON.Project.View` still opens them too), and a new standard role **Construction Viewer** holds it with `CON.Expense.View`.
 - "Staff: every payment" names each person and their pay, so it needs `CON.Project.View` or `CON.Salary.View`. Expense heads need expense entry, setup or `CON.Project.View`.
 - Links in the reports and on a site expense are plain text for someone who cannot open the page behind them.
-- No migration. Not committed yet.
+- No migration. Commit `6584b29`.
 
 ### 2026-12-26 (material register)
 - At the user's request, **Construction > Material register**: what a site received, one register per delivery (date, project, supplier,
