@@ -1,4 +1,6 @@
-﻿using Erp.Core.Pagination;
+﻿using Microsoft.AspNetCore.Authorization;
+using Erp.Core.Security;
+using Erp.Core.Pagination;
 using Erp.Modules.CRM.DTOs;
 using Erp.Modules.CRM.MappingDto;
 using Erp.Modules.CRM.Services;
@@ -8,6 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Erp.Web.Areas.CRM.Controllers
 {
     [Area("CRM")]
+    [Authorize(Policy = SectionPermissions.CrmUse)]
     public class CompanyController : Controller
     {
         private readonly ICrmCompanyService _crmCompanyService;

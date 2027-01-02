@@ -38,7 +38,7 @@
         {
             <tr>
                 <td class="muted-date">@l.Date.ToString("dd MMM yyyy")</td>
-                <td class="doc-no"><a asp-area="PurchaseInventory" asp-controller="Issue" asp-action="Details" asp-route-id="@l.IssueId">@l.Number</a></td>
+                <td class="doc-no"><a if-allowed="text" asp-area="PurchaseInventory" asp-controller="Issue" asp-action="Details" asp-route-id="@l.IssueId">@l.Number</a></td>
                 <td>@l.WorkArea</td><td>@l.IssuedTo</td>
                 <td>@l.ProductCode - @l.ProductName</td>
                 <td class="text-end">@l.Quantity.ToString("N2") @l.Unit</td>

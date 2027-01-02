@@ -303,6 +303,18 @@ namespace Erp.Modules.Stakeholders.Tests
         }
 
         [Fact]
+        public async Task Sending_in_a_deposit_needs_its_own_permission()
+        {
+            var (id, login) = await WithLogin("Mina");
+            var portal = new StakeholderPortalService(new UnitOfWork(Db()), new TestUser(StakeholderPermissions.PortalDeposit) { UserId = login });
+            await Refused(() => portal.SubmitOptionsAsync(), "permission");
+            await Refused(() => portal.SubmitDepositAsync(Submission(), Slip()), "permission");
+            Assert.Empty(await Entries().ListAsync());
+            await Post(id, EntryType.Deposit, 100);
+            Assert.Equal(100, (await portal.GetMineAsync())!.Balance);   // still sees what the office entered
+        }
+
+        [Fact]
         public async Task The_slip_is_required_and_must_really_be_a_photo_or_a_pdf()
         {
             var (_, login) = await WithLogin("Mina");

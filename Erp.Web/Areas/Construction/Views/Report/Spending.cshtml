@@ -45,7 +45,7 @@ else
 
                 <tbody>
                     <tr class="table-light fw-semibold"><td colspan="2">Site expenses
-                        <a class="small fw-normal ms-2 d-print-none" asp-controller="SiteExpense" asp-action="Index" asp-route-projectId="@c.ProjectId" asp-route-status="Posted" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")">every expense</a></td>
+                        <a class="small fw-normal ms-2 d-print-none" if-allowed="hide" asp-controller="SiteExpense" asp-action="Index" asp-route-projectId="@c.ProjectId" asp-route-status="Posted" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")">every expense</a></td>
                         <td class="text-end">@c.SiteExpenses.ToString("N2")</td></tr>
                     @foreach (var h in c.ExpensesByHead) { <tr><td class="ps-4" colspan="2">@h.Name</td><td class="text-end">@h.Amount.ToString("N2")</td></tr> }
                     @if (c.ExpensesByHead.Count == 0) { <tr class="text-muted"><td class="ps-4" colspan="3">None.</td></tr> }
@@ -61,7 +61,7 @@ else
 
                 <tbody>
                     <tr class="table-light fw-semibold"><td colspan="2">Staff: Paid
-                        <a class="small fw-normal ms-2 d-print-none" asp-action="SpendingStaff" asp-route-projectId="@c.ProjectId" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")">details</a></td>
+                        <a class="small fw-normal ms-2 d-print-none" if-allowed="hide" asp-action="SpendingStaff" asp-route-projectId="@c.ProjectId" asp-route-from="@from?.ToString("yyyy-MM-dd")" asp-route-to="@to?.ToString("yyyy-MM-dd")">details</a></td>
                         <td class="text-end">@c.StaffPaid.ToString("N2")</td></tr>
                 </tbody>
 

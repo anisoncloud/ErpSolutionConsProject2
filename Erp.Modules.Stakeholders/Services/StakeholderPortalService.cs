@@ -78,11 +78,15 @@ namespace Erp.Modules.Stakeholders.Services
             return dto;
         }
 
-        public async Task<EntryFormOptions?> SubmitOptionsAsync() =>
-            await MineAsync() is { IsActive: true } s ? await StakeholderShared.FormOptionsAsync(_uow, s) : null;
+        public async Task<EntryFormOptions?> SubmitOptionsAsync()
+        {
+            _user.Require(StakeholderPermissions.PortalDeposit);
+            return await MineAsync() is { IsActive: true } s ? await StakeholderShared.FormOptionsAsync(_uow, s) : null;
+        }
 
         public async Task SubmitDepositAsync(EntryEditDto dto, SlipUpload? slip)
         {
+            _user.Require(StakeholderPermissions.PortalDeposit);
             var s = await MineAsync() ?? throw new StakeholderDomainException("Your login is not linked to a stakeholder record.");
             if (!s.IsActive) throw new StakeholderDomainException("Your record is inactive, so new deposits are not accepted. Please contact the office.");
             EntrySlip.Check(slip?.Content);

@@ -103,7 +103,7 @@ namespace Erp.Infrastructure.Tests
         {
             var expected = AccountingPermissions.All.Concat(PurchaseInventoryPermissions.All).Concat(SalesPermissions.All).Concat(AdminPermissions.All)
                 .Concat(Erp.Modules.Construction.Security.ConstructionPermissions.All)
-                .Concat(Erp.Modules.Stakeholders.Security.StakeholderPermissions.All).ToList();
+                .Concat(Erp.Modules.Stakeholders.Security.StakeholderPermissions.All).Concat(SectionPermissions.All).ToList();
             Assert.Equal(expected.Count, PermissionCatalog.All.Count);
             Assert.Equal(expected.OrderBy(x => x), PermissionCatalog.All.Select(p => p.Name).OrderBy(x => x));
             Assert.All(PermissionCatalog.All, p => Assert.False(string.IsNullOrWhiteSpace(p.Label)));
@@ -133,6 +133,11 @@ namespace Erp.Infrastructure.Tests
             var manager = StandardRoles.Find("Project Manager")!.Permissions;
             Assert.Contains(Erp.Modules.Construction.Security.ConstructionPermissions.SalaryPost, manager);
             Assert.Contains(AccountingPermissions.VoucherCreate, manager);
+            // A stakeholder cannot send in deposits for now, and the construction viewer only looks.
+            Assert.Equal(new[] { Erp.Modules.Stakeholders.Security.StakeholderPermissions.PortalOwn }, StandardRoles.Find("Stakeholder")!.Permissions);
+            Assert.Equal(new[] { "CON.Report.View", "CON.Expense.View" }, StandardRoles.Find("Construction Viewer")!.Permissions);
+            // CRM and Projects are opened on purpose only.
+            Assert.Equal(new[] { "Admin" }, StandardRoles.All.Where(r => r.Permissions.Intersect(SectionPermissions.All).Any()).Select(r => r.Name));
         }
 
         // ------------------------------------------------------------------------------ seeder

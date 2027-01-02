@@ -25,6 +25,14 @@ namespace Erp.Web.Areas.Stakeholders.Controllers
             return dto is null ? View("NotLinked") : View(dto);
         }
 
+        /// <summary>Contact details and password, apart from the deposits.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Profile()
+        {
+            var dto = await _portal.GetMineAsync();
+            return dto is null ? View("NotLinked") : View(dto);
+        }
+
         [HttpGet]
         public async Task<IActionResult> Receipt(int id)
         {
@@ -35,7 +43,7 @@ namespace Erp.Web.Areas.Stakeholders.Controllers
         [HttpGet]
         public async Task<IActionResult> Slip(int id) => this.SlipFile(await _portal.GetMySlipAsync(id));
 
-        [HttpGet]
+        [HttpGet, Authorize(Policy = StakeholderPermissions.PortalDeposit)]
         public async Task<IActionResult> Deposit()
         {
             var options = await _portal.SubmitOptionsAsync();
@@ -48,7 +56,7 @@ namespace Erp.Web.Areas.Stakeholders.Controllers
             });
         }
 
-        [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(SlipFiles.RequestLimit)]
+        [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(SlipFiles.RequestLimit), Authorize(Policy = StakeholderPermissions.PortalDeposit)]
         public async Task<IActionResult> Deposit(EntryEditDto dto, IFormFile? slip)
         {
             try
@@ -81,7 +89,7 @@ namespace Erp.Web.Areas.Stakeholders.Controllers
         {
             try { await _portal.UpdateMyContactAsync(phone, address); TempData["Success"] = "Your contact details were saved."; }
             catch (StakeholderDomainException ex) { TempData["Error"] = ex.Message; }
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(Profile));
         }
     }
 }

@@ -1,10 +1,13 @@
-﻿using Erp.Modules.HRM.DTOs;
+﻿using Microsoft.AspNetCore.Authorization;
+using Erp.Core.Security;
+using Erp.Modules.HRM.DTOs;
 using Erp.Modules.HRM.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Erp.Web.Areas.HRM.Controllers
 {
     [Area("HRM")]
+    [Authorize(Policy = SectionPermissions.HrmManage)]
     public class DesignationController : Controller
     {
         private readonly IDesignationService _designationService;

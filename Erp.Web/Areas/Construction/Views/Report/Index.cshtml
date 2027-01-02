@@ -8,7 +8,7 @@
 }
 <div class="page-header"><span class="page-icon"><i class="bi bi-graph-up"></i></span><div><h1 class="page-title">Construction reports</h1><p class="page-subtitle text-muted">
     Cost = materials used (issued at average cost) + items bought that are not stocked + site expenses + contractor bills + salaries, posted only.
-    Materials still in the site store are not a cost yet. Supplier dues are in Accounting: <a asp-area="Accounting" asp-controller="Party" asp-action="Aging" asp-route-kind="Supplier">supplier aging</a>.
+    Materials still in the site store are not a cost yet. Supplier dues are in Accounting: <a if-allowed="text" asp-area="Accounting" asp-controller="Party" asp-action="Aging" asp-route-kind="Supplier">supplier aging</a>.
 </p></div></div>
 <partial name="_Nav" />
 <partial name="_Filter" view-data="ViewData" />
@@ -18,7 +18,7 @@
     @foreach (var c in Model)
     {
         <tr class="@(c.IsActive ? "" : "row-muted")">
-            <td><a asp-controller="Project" asp-action="Details" asp-route-id="@c.ProjectId">@c.Code</a> @c.Name</td>
+            <td><a if-allowed="text" asp-controller="Project" asp-action="Details" asp-route-id="@c.ProjectId">@c.Code</a> @c.Name</td>
             <td class="text-end">@c.MaterialConsumed.ToString("N0")</td>
             <td class="text-end">@c.NotStocked.ToString("N0")</td>
             <td class="text-end">@c.SiteExpenses.ToString("N0")</td>

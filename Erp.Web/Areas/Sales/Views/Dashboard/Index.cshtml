@@ -1,3 +1,4 @@
+@inject Erp.Web.Services.PageAccess Access
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Sales";
@@ -8,26 +9,32 @@
 <div class="page-header">
     <div><h1 class="page-title">Sales</h1><div class="text-muted">Customers, documents from quotation to payment, and the point of sale.</div></div>
 </div>
+<div class="tile-group">
 <div class="tile-section">Selling</div>
 <div class="module-tiles">
-    @await Html.PartialAsync("_Tile", T("Customer","Index","bi-people","indigo","Customers","The customer directory, prospects and contacts"))
-    @await Html.PartialAsync("_Tile", T("Quotation","Index","bi-file-earmark-text","sky","Quotations","Offers sent to customers"))
-    @await Html.PartialAsync("_Tile", T("Order","Index","bi-cart-check","indigo","Sales orders","Approved orders with the credit check"))
-    @await Html.PartialAsync("_Tile", T("Delivery","Index","bi-truck","amber","Deliveries","Goods out of the warehouse"))
-    @await Html.PartialAsync("_Tile", T("Invoice","Index","bi-receipt","green","Invoices","Bill delivered goods and services"))
-    @await Html.PartialAsync("_Tile", T("Receipt","Index","bi-cash-coin","teal","Receipts","Money in, matched to invoices"))
-    @await Html.PartialAsync("_Tile", T("Return","Index","bi-arrow-return-left","rose","Returns","Goods coming back"))
-    @await Html.PartialAsync("_Tile", T("CreditNote","Index","bi-journal-minus","rose","Credit notes","Credit given to customers"))
+    @if (await Access.CanOpenAsync(User, "Sales", "Customer", "Index")) { @await Html.PartialAsync("_Tile", T("Customer","Index","bi-people","indigo","Customers","The customer directory, prospects and contacts")) }
+    @if (await Access.CanOpenAsync(User, "Sales", "Quotation", "Index")) { @await Html.PartialAsync("_Tile", T("Quotation","Index","bi-file-earmark-text","sky","Quotations","Offers sent to customers")) }
+    @if (await Access.CanOpenAsync(User, "Sales", "Order", "Index")) { @await Html.PartialAsync("_Tile", T("Order","Index","bi-cart-check","indigo","Sales orders","Approved orders with the credit check")) }
+    @if (await Access.CanOpenAsync(User, "Sales", "Delivery", "Index")) { @await Html.PartialAsync("_Tile", T("Delivery","Index","bi-truck","amber","Deliveries","Goods out of the warehouse")) }
+    @if (await Access.CanOpenAsync(User, "Sales", "Invoice", "Index")) { @await Html.PartialAsync("_Tile", T("Invoice","Index","bi-receipt","green","Invoices","Bill delivered goods and services")) }
+    @if (await Access.CanOpenAsync(User, "Sales", "Receipt", "Index")) { @await Html.PartialAsync("_Tile", T("Receipt","Index","bi-cash-coin","teal","Receipts","Money in, matched to invoices")) }
+    @if (await Access.CanOpenAsync(User, "Sales", "Return", "Index")) { @await Html.PartialAsync("_Tile", T("Return","Index","bi-arrow-return-left","rose","Returns","Goods coming back")) }
+    @if (await Access.CanOpenAsync(User, "Sales", "CreditNote", "Index")) { @await Html.PartialAsync("_Tile", T("CreditNote","Index","bi-journal-minus","rose","Credit notes","Credit given to customers")) }
 </div>
+</div>
+<div class="tile-group">
 <div class="tile-section">Point of sale</div>
 <div class="module-tiles">
-    @await Html.PartialAsync("_Tile", T("Pos","Index","bi-shop","violet","Open the till","Sell, take payments, print receipts", newTab: true))
-    @await Html.PartialAsync("_Tile", T("PosSale","Index","bi-basket","violet","POS sales","Every till sale, flagged ones first"))
-    @await Html.PartialAsync("_Tile", T("PosSession","Index","bi-clock-history","violet","Sessions","Floats, counts and X/Z reports"))
-    @await Html.PartialAsync("_Tile", T("PosTerminal","Index","bi-display","slate","Terminals","Tills and their devices"))
+    @if (await Access.CanOpenAsync(User, "Sales", "Pos", "Index")) { @await Html.PartialAsync("_Tile", T("Pos","Index","bi-shop","violet","Open the till","Sell, take payments, print receipts", newTab: true)) }
+    @if (await Access.CanOpenAsync(User, "Sales", "PosSale", "Index")) { @await Html.PartialAsync("_Tile", T("PosSale","Index","bi-basket","violet","POS sales","Every till sale, flagged ones first")) }
+    @if (await Access.CanOpenAsync(User, "Sales", "PosSession", "Index")) { @await Html.PartialAsync("_Tile", T("PosSession","Index","bi-clock-history","violet","Sessions","Floats, counts and X/Z reports")) }
+    @if (await Access.CanOpenAsync(User, "Sales", "PosTerminal", "Index")) { @await Html.PartialAsync("_Tile", T("PosTerminal","Index","bi-display","slate","Terminals","Tills and their devices")) }
 </div>
+</div>
+<div class="tile-group">
 <div class="tile-section">Setup</div>
 <div class="module-tiles">
-    @await Html.PartialAsync("_Tile", T("Posting","Index","bi-send","slate","Send to Accounting","Draft vouchers for Accounting"))
-    @await Html.PartialAsync("_Tile", T("Settings","Index","bi-gear","slate","Settings","Accounts, VAT, limits and the till"))
+    @if (await Access.CanOpenAsync(User, "Sales", "Posting", "Index")) { @await Html.PartialAsync("_Tile", T("Posting","Index","bi-send","slate","Send to Accounting","Draft vouchers for Accounting")) }
+    @if (await Access.CanOpenAsync(User, "Sales", "Settings", "Index")) { @await Html.PartialAsync("_Tile", T("Settings","Index","bi-gear","slate","Settings","Accounts, VAT, limits and the till")) }
+</div>
 </div>

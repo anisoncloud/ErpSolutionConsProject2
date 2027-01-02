@@ -1,4 +1,6 @@
-﻿using Erp.Modules.TPM.DTOs;
+﻿using Microsoft.AspNetCore.Authorization;
+using Erp.Core.Security;
+using Erp.Modules.TPM.DTOs;
 using Erp.Modules.TPM.Enums;
 using Erp.Modules.TPM.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Erp.Web.Areas.TPM.Controllers
 {
     [Area("TPM")]
+    [Authorize(Policy = SectionPermissions.ProjectsUse)]
     public class ProjectTasksController : Controller
     {
         private readonly IProjectTaskService _projectTaskService;

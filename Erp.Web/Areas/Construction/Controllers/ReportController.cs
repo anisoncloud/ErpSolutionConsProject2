@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Erp.Web.Areas.Construction.Controllers
 {
     [Area("Construction")]
-    [Authorize(Policy = ConstructionPermissions.ProjectView)]
+    [Authorize(Policy = ConstructionPermissions.ReportView)]
     public class ReportController : Controller
     {
         private readonly IProjectReportService _reports;
@@ -42,7 +42,7 @@ namespace Erp.Web.Areas.Construction.Controllers
         public Task<IActionResult> SpendingPurchases(int? projectId, DateTime? from, DateTime? to) => SpendingView(projectId, from, to);
 
         /// <summary>The project's staff: total per person, and every salary and advance paid.</summary>
-        [HttpGet]
+        [HttpGet, Authorize(Policy = ConstructionPermissions.StaffReport)]
         public Task<IActionResult> SpendingStaff(int? projectId, DateTime? from, DateTime? to) => SpendingView(projectId, from, to);
 
         /// <summary>The project's contractors: total per work order, and every bill and payment.</summary>

@@ -1,3 +1,4 @@
+using Erp.Core.Security;
 using Erp.Core.Contracts.Crm;
 using Erp.Core.Identity;
 using Erp.Core.Interfaces;
@@ -64,7 +65,20 @@ builder.Services.AddAuthorization(options =>
 {
     foreach (var permission in Erp.Core.Security.AdminPermissions.All)
         options.AddPolicy(permission, policy => policy.RequireClaim(Erp.Core.Security.AdminPermissions.ClaimType, permission));
+    foreach (var permission in SectionPermissions.All)
+        options.AddPolicy(permission, policy => policy.RequireClaim(SectionPermissions.ClaimType, permission));
+    void AnyIn(string name, params string[] prefixes) => options.AddPolicy(name, policy => policy.RequireAssertion(c =>
+        c.User.FindAll(SectionPermissions.ClaimType).Any(p => prefixes.Any(x => p.Value.StartsWith(x, StringComparison.Ordinal)))));
+    AnyIn(SectionPermissions.SalesAny, "Sales.", "POS.");
+    AnyIn(SectionPermissions.PurchaseAny, "PI.");
+    AnyIn(SectionPermissions.AccountingAny, "Accounting.");
+    options.AddPolicy(SectionPermissions.HrmManage, policy => policy.RequireRole("Admin", "HR"));
+    options.AddPolicy(SectionPermissions.HrmOwnLeave, policy => policy.RequireClaim(SectionPermissions.EmployeeClaim));
+    options.AddPolicy(SectionPermissions.HrmProfile, policy => policy.RequireAssertion(c =>
+        c.User.HasClaim(SectionPermissions.EmployeeClaim, "true") || c.User.IsInRole("Admin") || c.User.IsInRole("HR")));
 });
+builder.Services.AddSingleton<Erp.Web.Services.PageAccess>();
+builder.Services.AddSingleton<Erp.Web.Services.NavMenu>();
 builder.Services.AddScoped<Erp.Infrastructure.Identity.ISecurityLog, Erp.Infrastructure.Identity.SecurityLog>();
 builder.Services.AddScoped<Erp.Infrastructure.Identity.IUserAdministrationService, Erp.Infrastructure.Identity.UserAdministrationService>();
 builder.Services.ConfigureApplicationCookie(options =>

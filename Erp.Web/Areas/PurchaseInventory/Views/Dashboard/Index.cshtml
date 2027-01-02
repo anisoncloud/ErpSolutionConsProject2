@@ -1,3 +1,4 @@
+@inject Erp.Web.Services.PageAccess Access
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Purchase & Inventory";
@@ -8,31 +9,37 @@
 <div class="page-header">
     <div><h1 class="page-title">Purchase & Inventory</h1><div class="text-muted">Buying from suppliers, receiving goods and keeping stock.</div></div>
 </div>
+<div class="tile-group">
 <div class="tile-section">Buying</div>
 <div class="module-tiles">
-    @await Html.PartialAsync("_Tile", T("Requisition","Index","bi-clipboard-check","amber","Requisitions","Requests to buy"))
-    @await Html.PartialAsync("_Tile", T("Rfq","Index","bi-chat-square-quote","sky","Requests for quotation","Prices from suppliers"))
-    @await Html.PartialAsync("_Tile", T("Order","Index","bi-cart","indigo","Purchase orders","Orders sent to suppliers"))
-    @await Html.PartialAsync("_Tile", T("Order","Index","bi-alarm","rose","Overdue orders","Orders past their delivery date", new { area = "PurchaseInventory", filter = "Overdue" }))
-    @await Html.PartialAsync("_Tile", T("Order","Payments","bi-cash-coin","violet","Supplier payments","Advances to pay and payments by date"))
-    @await Html.PartialAsync("_Tile", T("Receipt","Index","bi-box-arrow-in-down","green","Goods receipts","Receive and inspect deliveries"))
-    @await Html.PartialAsync("_Tile", T("Invoice","Index","bi-receipt-cutoff","teal","Supplier invoices","Bills matched to orders and receipts"))
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Requisition", "Index")) { @await Html.PartialAsync("_Tile", T("Requisition","Index","bi-clipboard-check","amber","Requisitions","Requests to buy")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Rfq", "Index")) { @await Html.PartialAsync("_Tile", T("Rfq","Index","bi-chat-square-quote","sky","Requests for quotation","Prices from suppliers")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Order", "Index")) { @await Html.PartialAsync("_Tile", T("Order","Index","bi-cart","indigo","Purchase orders","Orders sent to suppliers")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Order", "Index")) { @await Html.PartialAsync("_Tile", T("Order","Index","bi-alarm","rose","Overdue orders","Orders past their delivery date", new { area = "PurchaseInventory", filter = "Overdue" })) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Order", "Payments")) { @await Html.PartialAsync("_Tile", T("Order","Payments","bi-cash-coin","violet","Supplier payments","Advances to pay and payments by date")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Receipt", "Index")) { @await Html.PartialAsync("_Tile", T("Receipt","Index","bi-box-arrow-in-down","green","Goods receipts","Receive and inspect deliveries")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Invoice", "Index")) { @await Html.PartialAsync("_Tile", T("Invoice","Index","bi-receipt-cutoff","teal","Supplier invoices","Bills matched to orders and receipts")) }
 </div>
+</div>
+<div class="tile-group">
 <div class="tile-section">Stock</div>
 <div class="module-tiles">
-    @await Html.PartialAsync("_Tile", T("Stock","Index","bi-boxes","indigo","Stock on hand","Quantities and values by warehouse"))
-    @await Html.PartialAsync("_Tile", T("Issue","Index","bi-box-arrow-up","amber","Stock issues","Goods used inside the business"))
-    @await Html.PartialAsync("_Tile", T("Adjustment","Index","bi-sliders","violet","Adjustments","Counts and corrections"))
-    @await Html.PartialAsync("_Tile", T("StockReport","Valuation","bi-graph-up","green","Valuation","Stock value at a date"))
-    @await Html.PartialAsync("_Tile", T("StockReport","Summary","bi-arrow-left-right","sky","Movement summary","In and out by product"))
-    @await Html.PartialAsync("_Tile", T("StockReport","Reorder","bi-exclamation-triangle","rose","Reorder list","Products below their reorder level"))
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Stock", "Index")) { @await Html.PartialAsync("_Tile", T("Stock","Index","bi-boxes","indigo","Stock on hand","Quantities and values by warehouse")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Issue", "Index")) { @await Html.PartialAsync("_Tile", T("Issue","Index","bi-box-arrow-up","amber","Stock issues","Goods used inside the business")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Adjustment", "Index")) { @await Html.PartialAsync("_Tile", T("Adjustment","Index","bi-sliders","violet","Adjustments","Counts and corrections")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "StockReport", "Valuation")) { @await Html.PartialAsync("_Tile", T("StockReport","Valuation","bi-graph-up","green","Valuation","Stock value at a date")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "StockReport", "Summary")) { @await Html.PartialAsync("_Tile", T("StockReport","Summary","bi-arrow-left-right","sky","Movement summary","In and out by product")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "StockReport", "Reorder")) { @await Html.PartialAsync("_Tile", T("StockReport","Reorder","bi-exclamation-triangle","rose","Reorder list","Products below their reorder level")) }
 </div>
+</div>
+<div class="tile-group">
 <div class="tile-section">Master data</div>
 <div class="module-tiles">
-    @await Html.PartialAsync("_Tile", T("Product","Index","bi-tags","slate","Products","The catalog, prices and VAT"))
-    @await Html.PartialAsync("_Tile", T("Category","Index","bi-diagram-3","slate","Categories","Product groups"))
-    @await Html.PartialAsync("_Tile", T("Unit","Index","bi-rulers","slate","Units of measure","Pieces, kilograms, hours…"))
-    @await Html.PartialAsync("_Tile", T("Warehouse","Index","bi-building","slate","Warehouses","Where stock is kept"))
-    @await Html.PartialAsync("_Tile", T("Supplier","Index","bi-person-vcard","slate","Suppliers","The supplier directory"))
-    @await Html.PartialAsync("_Tile", T("Posting","Index","bi-send","slate","Send to Accounting","Draft vouchers for Accounting"))
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Product", "Index")) { @await Html.PartialAsync("_Tile", T("Product","Index","bi-tags","slate","Products","The catalog, prices and VAT")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Category", "Index")) { @await Html.PartialAsync("_Tile", T("Category","Index","bi-diagram-3","slate","Categories","Product groups")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Unit", "Index")) { @await Html.PartialAsync("_Tile", T("Unit","Index","bi-rulers","slate","Units of measure","Pieces, kilograms, hours…")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Warehouse", "Index")) { @await Html.PartialAsync("_Tile", T("Warehouse","Index","bi-building","slate","Warehouses","Where stock is kept")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Supplier", "Index")) { @await Html.PartialAsync("_Tile", T("Supplier","Index","bi-person-vcard","slate","Suppliers","The supplier directory")) }
+    @if (await Access.CanOpenAsync(User, "PurchaseInventory", "Posting", "Index")) { @await Html.PartialAsync("_Tile", T("Posting","Index","bi-send","slate","Send to Accounting","Draft vouchers for Accounting")) }
+</div>
 </div>

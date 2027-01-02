@@ -1,4 +1,5 @@
-﻿using Erp.Core.Identity;
+﻿using Erp.Core.Security;
+using Erp.Core.Identity;
 using Erp.Modules.HRM.Repositories;
 using Erp.Modules.HRM.Services;
 using Erp.Web.Areas.HRM.Models;
@@ -9,7 +10,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Erp.Web.Areas.HRM.Controllers
 {
     [Area("HRM")]
-    //[Authorize(Roles = "Admin,Manager,Employee")]
+    [Authorize(Policy = SectionPermissions.HrmOwnLeave)]
     public class LeaveController : Controller
     {
         private readonly ILeaveService _leave;
@@ -109,7 +110,7 @@ namespace Erp.Web.Areas.HRM.Controllers
 
         // ------------------------------------------------------- approvals
 
-        //[HttpGet, Authorize(Roles = "Manager")]
+        [HttpGet, Authorize(Roles = "Manager")]
         public async Task<IActionResult> Approvals()
         {
             var me = await CurrentEmployeeAsync();

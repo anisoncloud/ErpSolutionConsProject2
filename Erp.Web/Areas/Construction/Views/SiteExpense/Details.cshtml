@@ -28,7 +28,7 @@
 
 <dl class="row" style="max-width:56rem">
     <dt class="col-sm-3">Date</dt><dd class="col-sm-9">@Model.ExpenseDate.ToString("dd MMM yyyy")</dd>
-    <dt class="col-sm-3">Project</dt><dd class="col-sm-9"><a asp-controller="Project" asp-action="Details" asp-route-id="@Model.ProjectId">@Model.ProjectLabel</a></dd>
+    <dt class="col-sm-3">Project</dt><dd class="col-sm-9"><a if-allowed="text" asp-controller="Project" asp-action="Details" asp-route-id="@Model.ProjectId">@Model.ProjectLabel</a></dd>
     <dt class="col-sm-3">Paid from</dt><dd class="col-sm-9">@Model.PaymentAccountCode @(Model.PaymentAccountName is null ? "" : "- " + Model.PaymentAccountName)</dd>
     @if (Model.Notes != null) { <dt class="col-sm-3">Notes</dt><dd class="col-sm-9">@Model.Notes</dd> }
     <dt class="col-sm-3">Prepared by</dt><dd class="col-sm-9">@Model.CreatedBy</dd>
@@ -39,7 +39,7 @@
     {
         <dt class="col-sm-3">Accounting</dt>
         <dd class="col-sm-9">
-            @if (Model.VoucherId is int vid) { <a asp-area="Accounting" asp-controller="Voucher" asp-action="Details" asp-route-id="@vid">@(Model.VoucherNo ?? "Draft voucher")</a> <span class="badge text-bg-light border">@Model.VoucherStatus</span> }
+            @if (Model.VoucherId is int vid) { <a if-allowed="text" asp-area="Accounting" asp-controller="Voucher" asp-action="Details" asp-route-id="@vid">@(Model.VoucherNo ?? "Draft voucher")</a> <span class="badge text-bg-light border">@Model.VoucherStatus</span> }
             else if (!Model.AccountingConnected) { <span class="text-muted">Accounting is not connected.</span> }
             else
             {

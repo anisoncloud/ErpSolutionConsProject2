@@ -62,7 +62,7 @@ else
             {
                 <tr>
                     <td class="text-nowrap">@p.Date.ToString("dd MMM yyyy")</td>
-                    <td class="text-nowrap"><a asp-controller="@(p.IsAdvance ? "StaffAdvance" : "SalarySheet")" asp-action="Details" asp-route-id="@p.DocumentId">@p.Number</a></td>
+                    <td class="text-nowrap"><a if-allowed="text" asp-controller="@(p.IsAdvance ? "StaffAdvance" : "SalarySheet")" asp-action="Details" asp-route-id="@p.DocumentId">@p.Number</a></td>
                     <td>@(p.IsAdvance ? "Advance" : "Salary " + p.Period)</td>
                     <td>@p.Name</td>
                     <td>@p.Designation</td>

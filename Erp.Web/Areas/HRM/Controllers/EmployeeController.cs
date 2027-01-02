@@ -20,6 +20,7 @@ using static Microsoft.CodeAnalysis.CSharp.SyntaxTokenParser;
 namespace Erp.Web.Areas.HRM.Controllers
 {
     [Area("HRM")]
+    [Authorize(Policy = SectionPermissions.HrmProfile)]
     public class EmployeeController : Controller
     {
         
@@ -52,7 +53,6 @@ namespace Erp.Web.Areas.HRM.Controllers
             _userAdmin = userAdmin;
         }
 
-        [Authorize]
         public async Task<IActionResult> Index()
         {
             if (IsPriviledgeViewer())
@@ -75,7 +75,6 @@ namespace Erp.Web.Areas.HRM.Controllers
             return RedirectToAction(nameof(Details), new { id = myRecord.Id });
 
         }
-        [Authorize]
         public async Task<IActionResult> Details(int id)
         {
             var employee = await _db.Employees
@@ -307,7 +306,7 @@ namespace Erp.Web.Areas.HRM.Controllers
             return User.IsInRole("Admin") || User.IsInRole("HR");
         }
 
-        [HttpGet]
+        [HttpGet, Authorize(Policy = SectionPermissions.HrmManage)]
         public async Task<IActionResult> GetEmployeesByDepartment(int departmentId)
         {
             var employees = await _db.Employees
@@ -319,7 +318,7 @@ namespace Erp.Web.Areas.HRM.Controllers
             return Json(employees);
         }
 
-        [HttpGet]
+        [HttpGet, Authorize(Policy = SectionPermissions.HrmManage)]
         public async Task<IActionResult> GetManagerCandidates(int? departmentId, bool all = false)
         {
             int? headId = null;
@@ -364,7 +363,7 @@ namespace Erp.Web.Areas.HRM.Controllers
         }
 
         ///
-        [HttpGet]
+        [HttpGet, Authorize(Policy = SectionPermissions.HrmManage)]
         public async Task<IActionResult> ChangeHead(int id)
         {
             var dept = await _departmentSerive.GetDepartmentDtoByIdAsync(id);   // returns DepartmentDto?
@@ -374,7 +373,7 @@ namespace Erp.Web.Areas.HRM.Controllers
             return View(dept);
         }
 
-        [HttpPost, ValidateAntiForgeryToken]
+        [HttpPost, ValidateAntiForgeryToken, Authorize(Policy = SectionPermissions.HrmManage)]
         public async Task<IActionResult> ChangeHead(int id, int? newHeadId)
         {
             if (newHeadId is null or <= 0)

@@ -13,7 +13,7 @@ namespace Erp.Infrastructure.Security
 
     /// <summary>
     /// Every permission of every module, in one place, with a readable label. Infrastructure references all modules, so it is
-    /// the one project that can list them all. HRM, CRM and Projects have no permissions yet (they check role names).
+    /// the one project that can list them all. HRM has none: it goes by role name and by being an employee (see SectionPermissions).
     /// </summary>
     public static class PermissionCatalog
     {
@@ -72,6 +72,8 @@ namespace Erp.Infrastructure.Security
             Add("POS", SalesPermissions.All.Where(p => p.StartsWith("POS.", StringComparison.Ordinal)));
             Add("Construction", ConstructionPermissions.All);
             Add("Stakeholders", StakeholderPermissions.All);
+            Add("CRM", new[] { SectionPermissions.CrmUse });
+            Add("Projects", new[] { SectionPermissions.ProjectsUse });
             Add("Administration", AdminPermissions.All);
             return list;
         }

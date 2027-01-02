@@ -9,6 +9,13 @@ namespace Erp.Modules.Construction.Security
         /// <summary>Creating and editing projects (which also creates each project's site store).</summary>
         public const string ProjectManage = "CON.Project.Manage";
 
+        /// <summary>The reports alone, without the projects themselves. <see cref="ProjectView"/> opens the reports as well.</summary>
+        public const string ReportView = "CON.Report.View";
+        /// <summary>Policy, not a permission: the report that names each staff member and their pay (ProjectView or SalaryView).</summary>
+        public const string StaffReport = "CON.StaffReport";
+        /// <summary>Policy, not a permission: the list of expense heads (anyone who enters expenses, sets up, or sees the projects).</summary>
+        public const string HeadList = "CON.HeadList";
+
         /// <summary>Site expenses: labour payments, tips, tea and water, carrying, small items.</summary>
         public const string ExpenseView = "CON.Expense.View";
         public const string ExpenseManage = "CON.Expense.Manage";
@@ -51,7 +58,7 @@ namespace Erp.Modules.Construction.Security
 
         public static readonly IReadOnlyList<string> All = new[]
         {
-            ProjectView, ProjectManage, ExpenseView, ExpenseManage, ExpensePost, SetupManage, ContractorView, ContractorManage, ContractorPost,
+            ProjectView, ProjectManage, ReportView, ExpenseView, ExpenseManage, ExpensePost, SetupManage, ContractorView, ContractorManage, ContractorPost,
             SalaryView, SalaryManage, SalaryPost, RegisterView, RegisterManage, RegisterMarkEntered
         };
     }

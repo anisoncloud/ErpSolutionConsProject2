@@ -48,8 +48,8 @@
             <tr>
                 <td class="muted-date">@l.Date.ToString("dd MMM yyyy")</td>
                 <td class="doc-no">
-                    @if (l.Source == "Direct purchase") { <a asp-area="PurchaseInventory" asp-controller="DirectPurchase" asp-action="Details" asp-route-id="@l.DocumentId">@l.Number</a> }
-                    else { <a asp-area="PurchaseInventory" asp-controller="Receipt" asp-action="Details" asp-route-id="@l.DocumentId">@l.Number</a> }
+                    @if (l.Source == "Direct purchase") { <a if-allowed="text" asp-area="PurchaseInventory" asp-controller="DirectPurchase" asp-action="Details" asp-route-id="@l.DocumentId">@l.Number</a> }
+                    else { <a if-allowed="text" asp-area="PurchaseInventory" asp-controller="Receipt" asp-action="Details" asp-route-id="@l.DocumentId">@l.Number</a> }
                 </td>
                 <td>@l.Seller</td>
                 <td>@l.ProductCode - @l.ProductName</td>

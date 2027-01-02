@@ -1,3 +1,4 @@
+@inject Erp.Web.Services.PageAccess Access
 @{
     Layout = "_Layout";
     ViewData["Title"] = "Accounting";
@@ -8,26 +9,32 @@
 <div class="page-header">
     <div><h1 class="page-title">Accounting</h1><div class="text-muted">The ledger, customers and suppliers, bank, VAT and reports.</div></div>
 </div>
+<div class="tile-group">
 <div class="tile-section">Ledger</div>
 <div class="module-tiles">
-    @await Html.PartialAsync("_Tile", T("Voucher","Index","bi-journal-text","indigo","Vouchers","Enter, approve and post"))
-    @await Html.PartialAsync("_Tile", T("Account","Index","bi-list-nested","indigo","Chart of accounts","Accounts and groups"))
-    @await Html.PartialAsync("_Tile", T("Party","Index","bi-people","sky","Customers","Customer accounts", new { area = "Accounting", kind = "Customer" }))
-    @await Html.PartialAsync("_Tile", T("Party","Index","bi-person-vcard","sky","Suppliers","Supplier accounts", new { area = "Accounting", kind = "Supplier" }))
-    @await Html.PartialAsync("_Tile", T("Party","Aging","bi-hourglass-split","amber","Receivables aging","Who owes what, and how long", new { area = "Accounting", kind = "Customer" }))
-    @await Html.PartialAsync("_Tile", T("Party","Aging","bi-hourglass-bottom","amber","Payables aging","What we owe, and how long", new { area = "Accounting", kind = "Supplier" }))
+    @if (await Access.CanOpenAsync(User, "Accounting", "Voucher", "Index")) { @await Html.PartialAsync("_Tile", T("Voucher","Index","bi-journal-text","indigo","Vouchers","Enter, approve and post")) }
+    @if (await Access.CanOpenAsync(User, "Accounting", "Account", "Index")) { @await Html.PartialAsync("_Tile", T("Account","Index","bi-list-nested","indigo","Chart of accounts","Accounts and groups")) }
+    @if (await Access.CanOpenAsync(User, "Accounting", "Party", "Index")) { @await Html.PartialAsync("_Tile", T("Party","Index","bi-people","sky","Customers","Customer accounts", new { area = "Accounting", kind = "Customer" })) }
+    @if (await Access.CanOpenAsync(User, "Accounting", "Party", "Index")) { @await Html.PartialAsync("_Tile", T("Party","Index","bi-person-vcard","sky","Suppliers","Supplier accounts", new { area = "Accounting", kind = "Supplier" })) }
+    @if (await Access.CanOpenAsync(User, "Accounting", "Party", "Aging")) { @await Html.PartialAsync("_Tile", T("Party","Aging","bi-hourglass-split","amber","Receivables aging","Who owes what, and how long", new { area = "Accounting", kind = "Customer" })) }
+    @if (await Access.CanOpenAsync(User, "Accounting", "Party", "Aging")) { @await Html.PartialAsync("_Tile", T("Party","Aging","bi-hourglass-bottom","amber","Payables aging","What we owe, and how long", new { area = "Accounting", kind = "Supplier" })) }
 </div>
+</div>
+<div class="tile-group">
 <div class="tile-section">Bank & tax</div>
 <div class="module-tiles">
-    @await Html.PartialAsync("_Tile", T("Bank","Index","bi-bank","teal","Bank reconciliation","Match statements to the ledger"))
-    @await Html.PartialAsync("_Tile", T("Bank","Cheques","bi-credit-card-2-front","teal","Cheques","Cheques issued and received"))
-    @await Html.PartialAsync("_Tile", T("Tax","Index","bi-percent","green","Tax codes","VAT and withholding codes"))
-    @await Html.PartialAsync("_Tile", T("Tax","Summary","bi-pie-chart","green","VAT summary","Output and input VAT for a period"))
-    @await Html.PartialAsync("_Tile", T("Tax","Register","bi-journal-bookmark","green","Tax register","Every taxed line"))
+    @if (await Access.CanOpenAsync(User, "Accounting", "Bank", "Index")) { @await Html.PartialAsync("_Tile", T("Bank","Index","bi-bank","teal","Bank reconciliation","Match statements to the ledger")) }
+    @if (await Access.CanOpenAsync(User, "Accounting", "Bank", "Cheques")) { @await Html.PartialAsync("_Tile", T("Bank","Cheques","bi-credit-card-2-front","teal","Cheques","Cheques issued and received")) }
+    @if (await Access.CanOpenAsync(User, "Accounting", "Tax", "Index")) { @await Html.PartialAsync("_Tile", T("Tax","Index","bi-percent","green","Tax codes","VAT and withholding codes")) }
+    @if (await Access.CanOpenAsync(User, "Accounting", "Tax", "Summary")) { @await Html.PartialAsync("_Tile", T("Tax","Summary","bi-pie-chart","green","VAT summary","Output and input VAT for a period")) }
+    @if (await Access.CanOpenAsync(User, "Accounting", "Tax", "Register")) { @await Html.PartialAsync("_Tile", T("Tax","Register","bi-journal-bookmark","green","Tax register","Every taxed line")) }
 </div>
+</div>
+<div class="tile-group">
 <div class="tile-section">Reports & setup</div>
 <div class="module-tiles">
-    @await Html.PartialAsync("_Tile", T("Report","Index","bi-bar-chart-line","violet","Reports","Trial balance, P&L, balance sheet…"))
-    @await Html.PartialAsync("_Tile", T("FiscalYear","Index","bi-calendar3","slate","Fiscal years","Years, periods and locks"))
-    @await Html.PartialAsync("_Tile", T("Audit","Index","bi-shield-check","slate","Audit trail","Who changed what"))
+    @if (await Access.CanOpenAsync(User, "Accounting", "Report", "Index")) { @await Html.PartialAsync("_Tile", T("Report","Index","bi-bar-chart-line","violet","Reports","Trial balance, P&L, balance sheet…")) }
+    @if (await Access.CanOpenAsync(User, "Accounting", "FiscalYear", "Index")) { @await Html.PartialAsync("_Tile", T("FiscalYear","Index","bi-calendar3","slate","Fiscal years","Years, periods and locks")) }
+    @if (await Access.CanOpenAsync(User, "Accounting", "Audit", "Index")) { @await Html.PartialAsync("_Tile", T("Audit","Index","bi-shield-check","slate","Audit trail","Who changed what")) }
+</div>
 </div>

@@ -1,64 +1,53 @@
+@using Erp.Web.Services
+@inject NavMenu Menu
 @{
     ViewData["Title"] = "Home";
     ViewData["Bare"] = true;
-    var name = User.Identity?.Name ?? "";
+    var name = User.FindFirst(ErpClaimsPrincipalFactory.FullNameClaim)?.Value ?? User.Identity?.Name?.Split('@')[0] ?? "";
     var greeting = DateTime.Now.Hour switch { < 12 => "Good morning", < 17 => "Good afternoon", _ => "Good evening" };
+    var modules = await Menu.ForAsync(User);
+    // With little to open, every page gets its own tile; otherwise one tile per module.
+    var few = modules.Count == 1 || modules.Sum(m => m.Links.Length) <= 8;
 }
 <div class="hero d-flex flex-wrap align-items-center gap-3">
     <div>
-        <h1>@greeting@(string.IsNullOrEmpty(name) ? "" : ", " + name.Split('@')[0])</h1>
-        <p>@DateTime.Today.ToString("dddd, d MMMM yyyy") · Everything for sales, buying, stock, accounts and people in one place.</p>
+        <h1>@greeting@(name == "" ? "" : ", " + name)</h1>
+        <p>@DateTime.Today.ToString("dddd, d MMMM yyyy") · @(modules.Count == 0 ? "Nothing has been opened for your login yet. Ask the administrator for a role." : "Your work in one place.")</p>
     </div>
     <div class="ms-auto d-flex gap-2">
-        <a class="btn btn-light" asp-area="Sales" asp-controller="Pos" asp-action="Index" target="_blank"><i class="bi bi-shop"></i> Open the till</a>
-        <a class="btn btn-outline-light" asp-area="Sales" asp-controller="Order" asp-action="Create"><i class="bi bi-plus-lg"></i> New sales order</a>
+        <a if-allowed="hide" class="btn btn-light" asp-area="Sales" asp-controller="Pos" asp-action="Index" target="_blank"><i class="bi bi-shop"></i> Open the till</a>
+        <a if-allowed="hide" class="btn btn-outline-light" asp-area="Sales" asp-controller="Order" asp-action="Create"><i class="bi bi-plus-lg"></i> New sales order</a>
     </div>
 </div>
-
-<div class="tile-section">Modules</div>
-<div class="module-tiles">
-    <a class="module-tile" asp-area="Sales" asp-controller="Dashboard" asp-action="Index">
-        <span class="tile-icon tone-indigo"><i class="bi bi-bag-check"></i></span>
-        <span><span class="tile-title d-block">Sales</span><span class="tile-text d-block">Customers, quotations, orders, invoices, receipts and the point of sale</span></span>
-    </a>
-    <a class="module-tile" asp-area="PurchaseInventory" asp-controller="Dashboard" asp-action="Index">
-        <span class="tile-icon tone-amber"><i class="bi bi-box-seam"></i></span>
-        <span><span class="tile-title d-block">Purchase &amp; Inventory</span><span class="tile-text d-block">Requisitions, purchase orders, receiving, stock and products</span></span>
-    </a>
-    <a class="module-tile" asp-area="Accounting" asp-controller="Dashboard" asp-action="Index">
-        <span class="tile-icon tone-green"><i class="bi bi-calculator"></i></span>
-        <span><span class="tile-title d-block">Accounting</span><span class="tile-text d-block">Vouchers, ledgers, bank, VAT and financial reports</span></span>
-    </a>
-    <a class="module-tile" asp-area="HRM" asp-controller="Employee" asp-action="Index">
-        <span class="tile-icon tone-sky"><i class="bi bi-person-badge"></i></span>
-        <span><span class="tile-title d-block">People</span><span class="tile-text d-block">Employees, departments, leave and holidays</span></span>
-    </a>
-    <a class="module-tile" asp-area="CRM" asp-controller="Company" asp-action="Index">
-        <span class="tile-icon tone-rose"><i class="bi bi-person-lines-fill"></i></span>
-        <span><span class="tile-title d-block">CRM</span><span class="tile-text d-block">Companies, contacts and domains</span></span>
-    </a>
-    <a class="module-tile" asp-area="TPM" asp-controller="ProjectItem" asp-action="ProjectDashBoard">
-        <span class="tile-icon tone-violet"><i class="bi bi-kanban"></i></span>
-        <span><span class="tile-title d-block">Projects</span><span class="tile-text d-block">Projects, maintenance and tasks</span></span>
-    </a>
-</div>
-
-<div class="tile-section">Quick actions</div>
-<div class="module-tiles">
-    <a class="module-tile" asp-area="Sales" asp-controller="Invoice" asp-action="Index">
-        <span class="tile-icon tone-slate"><i class="bi bi-receipt"></i></span>
-        <span><span class="tile-title d-block">Sales invoices</span><span class="tile-text d-block">Bill delivered goods and services</span></span>
-    </a>
-    <a class="module-tile" asp-area="PurchaseInventory" asp-controller="Stock" asp-action="Index">
-        <span class="tile-icon tone-slate"><i class="bi bi-boxes"></i></span>
-        <span><span class="tile-title d-block">Stock on hand</span><span class="tile-text d-block">What is in each warehouse</span></span>
-    </a>
-    <a class="module-tile" asp-area="Accounting" asp-controller="Voucher" asp-action="Index">
-        <span class="tile-icon tone-slate"><i class="bi bi-journal-text"></i></span>
-        <span><span class="tile-title d-block">Vouchers</span><span class="tile-text d-block">Approve and post drafts sent by the modules</span></span>
-    </a>
-    <a class="module-tile" asp-area="HRM" asp-controller="Leave" asp-action="Apply">
-        <span class="tile-icon tone-slate"><i class="bi bi-calendar-plus"></i></span>
-        <span><span class="tile-title d-block">Apply for leave</span><span class="tile-text d-block">Request time off</span></span>
-    </a>
-</div>
+@if (few)
+{
+    @foreach (var m in modules)
+    {
+        <div class="tile-section">@m.Title</div>
+        <div class="module-tiles">
+            @foreach (var l in m.Links)
+            {
+                var routes = new Dictionary<string, string> { ["area"] = m.Area };
+                if (l.Route is { } r) routes[r.Key] = r.Value;
+                <a class="module-tile" asp-controller="@l.Controller" asp-action="@l.Action" asp-all-route-data="routes" target="@(l.NewTab ? "_blank" : null)">
+                    <span class="tile-icon @m.Tone"><i class="bi @l.Icon"></i></span>
+                    <span><span class="tile-title d-block">@l.Text</span></span>
+                </a>
+            }
+        </div>
+    }
+}
+else
+{
+    <div class="tile-section">Modules</div>
+    <div class="module-tiles">
+        @foreach (var m in modules)
+        {
+            var l = m.Links[0];
+            <a class="module-tile" asp-area="@m.Area" asp-controller="@l.Controller" asp-action="@l.Action">
+                <span class="tile-icon @m.Tone"><i class="bi @m.Icon"></i></span>
+                <span><span class="tile-title d-block">@m.Title</span><span class="tile-text d-block">@m.About</span></span>
+            </a>
+        }
+    </div>
+}

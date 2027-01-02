@@ -14,8 +14,12 @@ namespace Erp.Modules.Construction.Data
         {
             services.AddAuthorization(options =>
             {
-                foreach (var permission in ConstructionPermissions.All)
-                    options.AddPolicy(permission, policy => policy.RequireClaim(ConstructionPermissions.ClaimType, permission));
+                void AnyOf(string name, params string[] permissions) =>
+                    options.AddPolicy(name, policy => policy.RequireClaim(ConstructionPermissions.ClaimType, permissions));
+                foreach (var permission in ConstructionPermissions.All) AnyOf(permission, permission);
+                AnyOf(ConstructionPermissions.ReportView, ConstructionPermissions.ReportView, ConstructionPermissions.ProjectView);
+                AnyOf(ConstructionPermissions.StaffReport, ConstructionPermissions.ProjectView, ConstructionPermissions.SalaryView);
+                AnyOf(ConstructionPermissions.HeadList, ConstructionPermissions.ExpenseManage, ConstructionPermissions.SetupManage, ConstructionPermissions.ProjectView);
             });
             return services;
         }

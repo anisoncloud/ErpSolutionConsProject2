@@ -1,139 +1,14 @@
-@* The app's navigation: one group per module, the current module open, the current page marked. *@
+@* The app's navigation: one group per module the user can open, the current module open, the current page marked (see NavMenu). *@
 @using Erp.Web.Services
-@using C = Erp.Modules.Construction.Security.ConstructionPermissions
-@using K = Erp.Modules.Stakeholders.Security.StakeholderPermissions
+@inject NavMenu Menu
 @{
     var area = (ViewContext.RouteData.Values["area"] as string) ?? "";
     var controller = (ViewContext.RouteData.Values["controller"] as string) ?? "";
     var action = (ViewContext.RouteData.Values["action"] as string) ?? "";
     var query = Context.Request.Query;
-
-    var modules = new[]
-    {
-        new NavModule("Sales", "Sales", "bi-bag-check", Prefixes: new[] { "Sales.", "POS." }, Links: new[]
-        {
-            new NavLink("Overview", "Dashboard", "Index", "bi-speedometer2"),
-            new NavLink("Customers", "Customer", "Index", "bi-people"),
-            new NavLink("Quotations", "Quotation", "Index", "bi-file-earmark-text"),
-            new NavLink("Sales orders", "Order", "Index", "bi-cart-check"),
-            new NavLink("Deliveries", "Delivery", "Index", "bi-truck"),
-            new NavLink("Invoices", "Invoice", "Index", "bi-receipt"),
-            new NavLink("Receipts", "Receipt", "Index", "bi-cash-coin"),
-            new NavLink("Returns", "Return", "Index", "bi-arrow-return-left"),
-            new NavLink("Credit notes", "CreditNote", "Index", "bi-journal-minus"),
-            new NavLink("POS till", "Pos", "Index", "bi-shop", Heading: "Point of sale", NewTab: true),
-            new NavLink("POS sales", "PosSale", "Index", "bi-basket"),
-            new NavLink("POS sessions", "PosSession", "Index", "bi-clock-history"),
-            new NavLink("Terminals", "PosTerminal", "Index", "bi-display"),
-            new NavLink("Send to Accounting", "Posting", "Index", "bi-send", Heading: "Setup"),
-            new NavLink("Settings", "Settings", "Index", "bi-gear")
-        }),
-        new NavModule("Construction", "Construction", "bi-buildings", Prefixes: new[] { "CON." }, Links: new[]
-        {
-            new NavLink("Projects", "Project", "Index", "bi-buildings", Need: C.ProjectView),
-            new NavLink("Reports", "Report", "Index", "bi-graph-up", Need: C.ProjectView),
-            new NavLink("Material register", "MaterialRegister", "Index", "bi-journal-check", Need: C.RegisterView),
-            new NavLink("Site expenses", "SiteExpense", "Index", "bi-cash-coin", Need: C.ExpenseView),
-            new NavLink("Contractors", "Contractor", "Index", "bi-person-badge", Heading: "Contractors", Need: C.ContractorView),
-            new NavLink("Work orders", "WorkOrder", "Index", "bi-hammer", Need: C.ContractorView),
-            new NavLink("Bills and payments", "ContractorEntry", "Index", "bi-receipt", Need: C.ContractorView),
-            new NavLink("Salary sheets", "SalarySheet", "Index", "bi-people", Heading: "Staff", Need: C.SalaryView),
-            new NavLink("Staff advances", "StaffAdvance", "Index", "bi-wallet2", Need: C.SalaryView),
-            new NavLink("Expense heads", "ExpenseHead", "Index", "bi-tags", Heading: "Setup", Need: C.ExpenseView),
-            new NavLink("Settings", "Settings", "Index", "bi-gear", Need: C.SetupManage)
-        }),
-        new NavModule("Stakeholders", "Stakeholders", "bi-piggy-bank", Prefixes: new[] { "STK." }, Links: new[]
-        {
-            new NavLink("My deposits", "My", "Index", "bi-wallet2", Need: K.PortalOwn),
-            new NavLink("Stakeholders", "Stakeholder", "Index", "bi-people", Need: K.StakeholderView),
-            new NavLink("Deposits and withdrawals", "Entry", "Index", "bi-cash-coin", Need: K.EntryView),
-            new NavLink("Settings", "Settings", "Index", "bi-gear", Need: K.SetupManage)
-        }),
-        new NavModule("PurchaseInventory", "Purchase & Inventory", "bi-box-seam", Prefixes: new[] { "PI." }, Links: new[]
-        {
-            new NavLink("Overview", "Dashboard", "Index", "bi-speedometer2"),
-            new NavLink("Requisitions", "Requisition", "Index", "bi-clipboard-check", Heading: "Buying"),
-            new NavLink("Requests for quotation", "Rfq", "Index", "bi-chat-square-quote"),
-            new NavLink("Purchase orders", "Order", "Index", "bi-cart"),
-            new NavLink("Goods receipts", "Receipt", "Index", "bi-box-arrow-in-down"),
-            new NavLink("Direct purchases", "DirectPurchase", "Index", "bi-truck"),
-            new NavLink("Supplier invoices", "Invoice", "Index", "bi-receipt-cutoff"),
-            new NavLink("Stock on hand", "Stock", "Index", "bi-boxes", Heading: "Stock"),
-            new NavLink("Stock issues", "Issue", "Index", "bi-box-arrow-up"),
-            new NavLink("Adjustments", "Adjustment", "Index", "bi-sliders"),
-            new NavLink("Valuation", "StockReport", "Valuation", "bi-graph-up"),
-            new NavLink("Movement summary", "StockReport", "Summary", "bi-arrow-left-right"),
-            new NavLink("Reorder list", "StockReport", "Reorder", "bi-exclamation-triangle"),
-            new NavLink("Products", "Product", "Index", "bi-tags", Heading: "Master data"),
-            new NavLink("Categories", "Category", "Index", "bi-diagram-3"),
-            new NavLink("Units", "Unit", "Index", "bi-rulers"),
-            new NavLink("Warehouses", "Warehouse", "Index", "bi-building"),
-            new NavLink("Suppliers", "Supplier", "Index", "bi-person-vcard"),
-            new NavLink("Send to Accounting", "Posting", "Index", "bi-send")
-        }),
-        new NavModule("Accounting", "Accounting", "bi-calculator", Prefixes: new[] { "Accounting." }, Links: new[]
-        {
-            new NavLink("Overview", "Dashboard", "Index", "bi-speedometer2"),
-            new NavLink("Vouchers", "Voucher", "Index", "bi-journal-text"),
-            new NavLink("Chart of accounts", "Account", "Index", "bi-list-nested"),
-            new NavLink("Customers", "Party", "Index", "bi-people", Route: ("kind", "Customer")),
-            new NavLink("Suppliers", "Party", "Index", "bi-person-vcard", Route: ("kind", "Supplier")),
-            new NavLink("Receivables aging", "Party", "Aging", "bi-hourglass-split", Route: ("kind", "Customer")),
-            new NavLink("Payables aging", "Party", "Aging", "bi-hourglass-bottom", Route: ("kind", "Supplier")),
-            new NavLink("Bank reconciliation", "Bank", "Index", "bi-bank", Heading: "Bank & tax"),
-            new NavLink("Cheques", "Bank", "Cheques", "bi-credit-card-2-front"),
-            new NavLink("Tax codes", "Tax", "Index", "bi-percent"),
-            new NavLink("VAT summary", "Tax", "Summary", "bi-pie-chart"),
-            new NavLink("Tax register", "Tax", "Register", "bi-journal-bookmark"),
-            new NavLink("Reports", "Report", "Index", "bi-bar-chart-line", Heading: "Reports & setup"),
-            new NavLink("Fiscal years", "FiscalYear", "Index", "bi-calendar3"),
-            new NavLink("Audit trail", "Audit", "Index", "bi-shield-check")
-        }),
-        new NavModule("HRM", "People (HRM)", "bi-person-badge", Prefixes: null, Links: new[]
-        {
-            new NavLink("Employees", "Employee", "Index", "bi-people"),
-            new NavLink("Companies", "Company", "Index", "bi-buildings"),
-            new NavLink("Departments", "Department", "Index", "bi-diagram-2"),
-            new NavLink("Designations", "Designation", "Index", "bi-award"),
-            new NavLink("Apply for leave", "Leave", "Apply", "bi-calendar-plus", Heading: "Leave"),
-            new NavLink("Leave approvals", "Leave", "Approvals", "bi-calendar-check"),
-            new NavLink("Leave report", "Leave", "Report", "bi-calendar-range"),
-            new NavLink("Leave policies", "LeavePolicy", "Index", "bi-file-ruled"),
-            new NavLink("Entitlements", "Entitlement", "Index", "bi-calendar2-week"),
-            new NavLink("Holidays", "Holiday", "Index", "bi-sun")
-        }),
-        new NavModule("CRM", "CRM", "bi-person-lines-fill", Prefixes: null, Links: new[]
-        {
-            new NavLink("Companies", "Company", "Index", "bi-buildings"),
-            new NavLink("Contacts", "Contact", "Index", "bi-person-rolodex"),
-            new NavLink("Domains", "Domain", "Index", "bi-globe2"),
-            new NavLink("Mother companies", "MotherCompany", "Index", "bi-diagram-3")
-        }),
-        new NavModule("TPM", "Projects", "bi-kanban", Prefixes: null, Links: new[]
-        {
-            new NavLink("Projects", "ProjectItem", "ProjectDashBoard", "bi-kanban"),
-            new NavLink("Project items", "ProjectItem", "Index", "bi-collection"),
-            new NavLink("Maintenance", "ProjectItem", "MaintenanceProject", "bi-tools"),
-            new NavLink("Tasks", "ProjectTasks", "Index", "bi-check2-square")
-        })
-    };
-    // Administration: shown like the others, only to users who hold one of its permissions.
-    modules = modules.Append(new NavModule("Admin", "Administration", "bi-shield-lock", Prefixes: new[] { "Admin." }, Links: new[]
-    {
-        new NavLink("Users", "Users", "Index", "bi-person-gear"),
-        new NavLink("Roles", "Roles", "Index", "bi-person-badge"),
-        new NavLink("Security log", "SecurityLog", "Index", "bi-shield-lock")
-    })).ToArray();
-
-    // A module with permissions is shown only to a user holding at least one of them; HRM, CRM and Projects have none yet.
-    var permissions = User.FindAll("permission").Select(c => c.Value).ToList();
-    modules = modules.Where(m => m.Prefixes is null || permissions.Any(p => m.Prefixes.Any(x => p.StartsWith(x, StringComparison.Ordinal)))).ToArray();
-
-    // A link that names the permission its page needs is shown only to those who hold it.
-    modules = modules.Select(m => m with { Links = m.Links.Where(l => l.Need is null || permissions.Contains(l.Need)).ToArray() }).ToArray();
-    // Someone held to one section is not shown the modules without permissions either (SectionOnlyFilter closes them).
-    var sectionOnly = User.IsSectionOnly();
-    if (sectionOnly) modules = modules.Where(m => m.Prefixes is not null).ToArray();
+    var modules = await Menu.ForAsync(User);
+    // Someone held to one section has no separate home page (SectionOnlyFilter sends them to their section).
+    var sectionOnly = !User.InSection("Construction", "Project") && !User.InSection("HRM", "Employee");
 
     // The current page: the link of this controller and action (and route value) if there is one, else the controller's first link.
     NavLink? Current(NavModule m)
@@ -177,10 +52,3 @@
         </div>
     }
 </nav>
-
-@functions {
-    public record NavLink(string Text, string Controller, string Action, string Icon, string? Heading = null, bool NewTab = false,
-        (string Key, string Value)? Route = null, string? Need = null);
-
-    public record NavModule(string Area, string Title, string Icon, string[]? Prefixes, NavLink[] Links);
-}

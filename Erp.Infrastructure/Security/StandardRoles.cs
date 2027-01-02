@@ -76,9 +76,11 @@ namespace Erp.Infrastructure.Security
                     PI.WarehouseManage, A.VoucherCreate }).ToList()),
             new StandardRole(K.PortalRole, "Outside depositor: sees only their own deposits, dues, statement and contact details, and nothing else in the system.",
                 new[] { K.PortalOwn }),
+            new StandardRole("Construction Viewer", "For a stakeholder who may follow the building work: sees the construction reports and site expenses, changes nothing. Give it together with Stakeholder to show their deposits too.",
+                new[] { C.ReportView, C.ExpenseView }),
             new StandardRole("Auditor", "Read-only: sees every module's lists and reports and the security log; changes nothing.",
                 PermissionCatalog.All.Select(p => p.Name).Where(p => p.EndsWith(".View", StringComparison.Ordinal)).ToList()),
-            // HRM has no permissions yet: these roles are checked by name in HRM.
+            // HRM has no permissions: HR is checked by name, and every employee has their own profile and leave.
             new StandardRole("HR", "Human resources: sees and manages all employees (HRM checks this role by name).", Array.Empty<string>()),
             new StandardRole("Employee", "Every staff member: own profile and leave (HRM).", Array.Empty<string>()),
         };

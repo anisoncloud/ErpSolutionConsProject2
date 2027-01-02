@@ -18,7 +18,7 @@ namespace Erp.Web.Services
         private static readonly string[] OtherWork = { "Admin", "HR", "Manager" };
 
         private static List<string> WorkPermissions(ClaimsPrincipal user) =>
-            user.FindAll(Permission).Select(c => c.Value).Where(p => p != StakeholderPermissions.PortalOwn).ToList();
+            user.FindAll(Permission).Select(c => c.Value).Where(p => p is not (StakeholderPermissions.PortalOwn or StakeholderPermissions.PortalDeposit)).ToList();
 
         /// <summary>Someone whose only work in the system is the material register (the Site Incharge role), stakeholder or not.</summary>
         public static bool IsRegisterOnly(this ClaimsPrincipal user) =>
@@ -34,12 +34,20 @@ namespace Erp.Web.Services
                 || user.HasClaim(Permission, StakeholderPermissions.PortalOwn))
             && WorkPermissions(user).Count == 0 && !OtherWork.Any(user.IsInRole) && !user.IsInRole("Employee");
 
-        public static bool IsSectionOnly(this ClaimsPrincipal user) => user.IsRegisterOnly() || user.IsStakeholderOnly();
+        /// <summary>False for a page outside the section such a user is held to. Everyone else is decided by the page's own policy.</summary>
+        public static bool InSection(this ClaimsPrincipal user, string? area, string? controller)
+        {
+            var register = user.IsRegisterOnly();
+            if (!register && !user.IsStakeholderOnly()) return true;
+            bool Is(string a, string c) => string.Equals(area ?? "", a, StringComparison.OrdinalIgnoreCase) && string.Equals(controller, c, StringComparison.OrdinalIgnoreCase);
+            // The stakeholder pages check their own permission, so a site incharge who is a stakeholder too can open them.
+            return Is("", "Account") || Is("", "Home") || Is("Stakeholders", "My") || (register && Is("Construction", "MaterialRegister"));
+        }
     }
 
     /// <summary>
-    /// Holds such a user to their section and their own account pages. Needed because HRM, CRM and Projects have no permissions of
-    /// their own: any signed-in user could open them by address.
+    /// Holds such a user to their section and their own account pages, also where a page would let them in for another reason (a site
+    /// incharge is an employee too, and would reach their own HRM profile).
     /// </summary>
     public class SectionOnlyFilter : IAsyncActionFilter
     {
@@ -52,13 +60,10 @@ namespace Erp.Web.Services
             var area = context.RouteData.Values["area"] as string ?? "";
             var controller = context.RouteData.Values["controller"] as string ?? "";
             var action = context.RouteData.Values["action"] as string ?? "";
-            bool Is(string a, string c) => string.Equals(area, a, StringComparison.OrdinalIgnoreCase) && string.Equals(controller, c, StringComparison.OrdinalIgnoreCase);
-
-            // The stakeholder pages check their own permission, so a site incharge who is a stakeholder too can open them.
-            if (Is("", "Account") || Is("Stakeholders", "My") || (register && Is("Construction", "MaterialRegister"))) return next();
-            if (Is("", "Home"))
+            if (user.InSection(area, controller))
             {
-                if (!string.Equals(action, "Index", StringComparison.OrdinalIgnoreCase)) return next();   // the error and privacy pages
+                // Their section is their home page; the error and privacy pages stay open.
+                if (area != "" || !string.Equals(controller, "Home", StringComparison.OrdinalIgnoreCase) || !string.Equals(action, "Index", StringComparison.OrdinalIgnoreCase)) return next();
                 context.Result = register
                     ? new RedirectToActionResult("Index", "MaterialRegister", new { area = "Construction" })
                     : new RedirectToActionResult("Index", "My", new { area = "Stakeholders" });

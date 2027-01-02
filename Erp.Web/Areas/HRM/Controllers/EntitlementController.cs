@@ -1,4 +1,5 @@
-﻿using Erp.Modules.HRM.Enums;
+﻿using Erp.Core.Security;
+using Erp.Modules.HRM.Enums;
 using Erp.Modules.HRM.Services;
 using Erp.Web.Areas.HRM.Models;
 using Microsoft.AspNetCore.Authorization;
@@ -8,7 +9,7 @@ namespace Erp.Web.Areas.HRM.Controllers
 {
     /// <summary>Admin: edit one employee's yearly entitlements, including Earned CF and Compensation.</summary>
     [Area("HRM")]
-    //[Authorize(Roles = "Admin")]
+    [Authorize(Policy = SectionPermissions.HrmManage)]
     public class EntitlementController : Controller
     {
         private readonly ILeaveService _leave;

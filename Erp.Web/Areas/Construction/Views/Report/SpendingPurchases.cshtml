@@ -47,7 +47,7 @@ else
                             var controller = l.Source switch { "Purchase order" => "Order", "Direct purchase" => "DirectPurchase", _ => "Receipt" };
                             <tr>
                                 <td class="ps-4 text-nowrap">@l.Date.ToString("dd MMM yyyy")</td>
-                                <td class="text-nowrap"><a asp-area="PurchaseInventory" asp-controller="@controller" asp-action="Details" asp-route-id="@l.DocumentId">@l.Number</a> <span class="text-muted small">@l.Source</span></td>
+                                <td class="text-nowrap"><a if-allowed="text" asp-area="PurchaseInventory" asp-controller="@controller" asp-action="Details" asp-route-id="@l.DocumentId">@l.Number</a> <span class="text-muted small">@l.Source</span></td>
                                 <td>@l.Seller</td>
                                 <td class="text-end">@l.Quantity.ToString("N2") @l.Unit</td>
                                 <td class="text-end">@((l.Received ?? l.Quantity).ToString("N2"))</td>

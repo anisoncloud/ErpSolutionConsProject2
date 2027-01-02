@@ -29,8 +29,8 @@ else
             @foreach (var w in Model.ContractorWork)
             {
                 <tr>
-                    <td><a asp-controller="Contractor" asp-action="Details" asp-route-id="@w.ContractorId">@w.Contractor</a></td>
-                    <td class="text-nowrap"><a asp-controller="WorkOrder" asp-action="Details" asp-route-id="@w.WorkOrderId">@w.WorkOrderNumber</a></td>
+                    <td><a if-allowed="text" asp-controller="Contractor" asp-action="Details" asp-route-id="@w.ContractorId">@w.Contractor</a></td>
+                    <td class="text-nowrap"><a if-allowed="text" asp-controller="WorkOrder" asp-action="Details" asp-route-id="@w.WorkOrderId">@w.WorkOrderNumber</a></td>
                     <td>@w.Work</td>
                     <td class="text-end">@(w.Agreed == 0 ? "" : w.Agreed.ToString("N2"))</td>
                     <td class="text-end fw-semibold">@w.Billed.ToString("N2")</td>
@@ -62,9 +62,9 @@ else
                     {
                         <tr>
                             <td class="text-nowrap">@e.Date.ToString("dd MMM yyyy")</td>
-                            <td class="text-nowrap"><a asp-controller="ContractorEntry" asp-action="Details" asp-route-id="@e.DocumentId">@e.Number</a></td>
+                            <td class="text-nowrap"><a if-allowed="text" asp-controller="ContractorEntry" asp-action="Details" asp-route-id="@e.DocumentId">@e.Number</a></td>
                             <td>@e.Contractor</td>
-                            <td class="text-nowrap"><a asp-controller="WorkOrder" asp-action="Details" asp-route-id="@e.WorkOrderId">@e.WorkOrderNumber</a></td>
+                            <td class="text-nowrap"><a if-allowed="text" asp-controller="WorkOrder" asp-action="Details" asp-route-id="@e.WorkOrderId">@e.WorkOrderNumber</a></td>
                             <td>@e.Work</td>
                             <td>@e.Reference</td>
                             <td class="small">@e.Note</td>

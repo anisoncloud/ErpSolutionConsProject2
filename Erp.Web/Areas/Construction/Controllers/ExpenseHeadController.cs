@@ -9,7 +9,7 @@ namespace Erp.Web.Areas.Construction.Controllers
 {
     /// <summary>The kinds of site expense and the Accounting account each goes to.</summary>
     [Area("Construction")]
-    [Authorize(Policy = ConstructionPermissions.ExpenseView)]
+    [Authorize(Policy = ConstructionPermissions.HeadList)]
     public class ExpenseHeadController : Controller
     {
         private readonly ISiteExpenseService _expenses;

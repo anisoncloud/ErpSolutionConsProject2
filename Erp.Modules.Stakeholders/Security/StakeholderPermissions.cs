@@ -23,10 +23,15 @@ namespace Erp.Modules.Stakeholders.Security
 
         /// <summary>The stakeholder's own pages: only the record linked to the signed-in user, whoever that is.</summary>
         public const string PortalOwn = "STK.Portal.Own";
+        /// <summary>
+        /// Sending in one's own deposits with a slip. No standard role holds it: for now the office enters every deposit. Ticking it for
+        /// the Stakeholder role turns it on.
+        /// </summary>
+        public const string PortalDeposit = "STK.Portal.Deposit";
 
         public static readonly IReadOnlyList<string> All = new[]
         {
-            StakeholderView, StakeholderManage, EntryView, EntryManage, EntryPost, WithdrawalApprove, SetupManage, PortalOwn
+            StakeholderView, StakeholderManage, EntryView, EntryManage, EntryPost, WithdrawalApprove, SetupManage, PortalOwn, PortalDeposit
         };
     }
 }

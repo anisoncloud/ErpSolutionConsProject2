@@ -3,11 +3,12 @@
     Layout = "_Layout";
     ViewData["Title"] = "My deposits";
     var p = Model.Profile;
+    var canSend = p.IsActive && User.HasClaim(StakeholderPermissions.ClaimType, StakeholderPermissions.PortalDeposit);
 }
 <div class="page-header">
     <span class="page-icon"><i class="bi bi-wallet2"></i></span>
     <div><h1 class="page-title">@p.Name <span class="text-muted small">@p.Code</span></h1><p class="page-subtitle text-muted">Your deposits with us as of @DateTime.Today.ToString("dd MMM yyyy").</p></div>
-    <div class="page-actions d-print-none">@if (p.IsActive) { <a class="btn btn-primary" asp-action="Deposit"><i class="bi bi-plus-lg"></i> Add a deposit</a> }<button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button></div>
+    <div class="page-actions d-print-none">@if (canSend) { <a class="btn btn-primary" asp-action="Deposit"><i class="bi bi-plus-lg"></i> Add a deposit</a> }<a if-allowed="hide" class="btn btn-primary" asp-area="Construction" asp-controller="Report" asp-action="Index"><i class="bi bi-graph-up"></i> Expense report</a><a class="btn btn-outline-secondary" asp-action="Profile"><i class="bi bi-person"></i> My profile</a><button class="btn btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button></div>
 </div>
 <partial name="_Alerts" />
 <partial name="_Figures" model="Model" />
@@ -31,20 +32,7 @@
 {
     <div class="section-title"><i class="bi bi-calendar-check"></i> Monthly payments</div>
     <partial name="_Dues" model="Model.Dues" />
-    <p class="text-muted small">You can pay earlier months, several months together, or months in advance. Pay at the office or by bank, then use <b>Add a deposit</b> to send the slip.</p>
+    <p class="text-muted small">You can pay earlier months, several months together, or months in advance. @if (canSend) { <text>Pay at the office or by bank, then use <b>Add a deposit</b> to send the slip.</text> } else { <text>Pay at the office or by bank; it appears here once the office has recorded it.</text> }</p>
 }
 <div class="section-title"><i class="bi bi-journal-text"></i> Statement</div>
 <partial name="_Statement" model='(Model.Statement, "My", "Receipt")' />
-<div class="d-print-none">
-    <div class="section-title"><i class="bi bi-person-lines-fill"></i> My details</div>
-    <form method="post" asp-action="Contact" class="row g-3" style="max-width:56rem">
-        <div class="col-md-4"><label class="form-label">Phone</label><input name="phone" value="@p.Phone" class="form-control" maxlength="30" /></div>
-        <div class="col-md-8"><label class="form-label">Address</label><input name="address" value="@p.Address" class="form-control" maxlength="300" /></div>
-        <div class="col-12"><button class="btn btn-primary btn-sm">Save</button> <a class="btn btn-outline-secondary btn-sm" asp-area="" asp-controller="Account" asp-action="ChangePassword">Change password</a></div>
-    </form>
-    <dl class="row mt-3" style="max-width:56rem">
-        <dt class="col-sm-3">Bank details</dt><dd class="col-sm-9">@(p.BankDetails ?? "Not recorded")</dd>
-        <dt class="col-sm-3">Nominee</dt><dd class="col-sm-9">@(p.NomineeName is null ? "Not recorded" : string.Join(", ", new[] { p.NomineeName, p.NomineeRelation, p.NomineePhone }.Where(t => t != null)))</dd>
-    </dl>
-    <p class="text-muted small">Ask the office to change your name, bank details or nominee.</p>
-</div>

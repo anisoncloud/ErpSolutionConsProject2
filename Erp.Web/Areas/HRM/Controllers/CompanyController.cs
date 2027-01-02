@@ -1,4 +1,6 @@
-﻿using Erp.Modules.HRM.DTOs;
+﻿using Microsoft.AspNetCore.Authorization;
+using Erp.Core.Security;
+using Erp.Modules.HRM.DTOs;
 using Erp.Modules.HRM.Services;
 using Erp.Modules.TPM.Entities;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Erp.Web.Areas.HRM.Controllers
 {
     [Area("hrm")]
+    [Authorize(Policy = SectionPermissions.HrmManage)]
     public class CompanyController : Controller
     {
         private readonly ICompanyService _companyService;

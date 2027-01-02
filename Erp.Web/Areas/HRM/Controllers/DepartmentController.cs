@@ -1,4 +1,6 @@
-﻿using Erp.Infrastructure.Data;
+﻿using Microsoft.AspNetCore.Authorization;
+using Erp.Core.Security;
+using Erp.Infrastructure.Data;
 using Erp.Modules.HRM.DTOs;
 using Erp.Modules.HRM.Entities;
 using Erp.Modules.HRM.Services;
@@ -8,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Erp.Web.Areas.HRM.Controllers
 {
     [Area("HRM")]
+    [Authorize(Policy = SectionPermissions.HrmManage)]
     public class DepartmentController : Controller
     {
         private readonly IDepartmentService _departmentService;

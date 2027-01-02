@@ -281,6 +281,8 @@ code { color: #be185d; }
 .page-header .page-actions { margin-left: auto; display: flex; flex-wrap: wrap; gap: .5rem; }
 
 /* Dashboard tiles. */
+/* A group whose tiles are all closed to this user does not show its heading. */
+.tile-group:not(:has(a)) { display: none; }
 .module-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1rem; }
 .module-tile {
     display: flex; gap: .9rem; align-items: flex-start; padding: 1.1rem 1.15rem;

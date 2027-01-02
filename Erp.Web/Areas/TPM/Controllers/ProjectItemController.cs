@@ -1,4 +1,6 @@
-﻿using Erp.Core.Contracts.Crm;
+﻿using Microsoft.AspNetCore.Authorization;
+using Erp.Core.Security;
+using Erp.Core.Contracts.Crm;
 using Erp.Modules.CRM.Entities;
 using Erp.Modules.HRM.DTOs;
 using Erp.Modules.TPM.DTOs;
@@ -12,6 +14,7 @@ using System.Xml.Linq;
 namespace Erp.Web.Areas.TPM.Controllers
 {
     [Area("tpm")]
+    [Authorize(Policy = SectionPermissions.ProjectsUse)]
     public class ProjectItemController : Controller
     {
         private readonly IProjectItemService _projectItemService;

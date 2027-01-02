@@ -34,7 +34,7 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
   - Sign-in only redirects to local addresses.
   - Temporary passwords are shown once, on the page after saving. They are never put in TempData or the log.
 - **Security log** (`identity.SecurityEvents`) records: sign-in, failed, blocked, locked out, sign-out, password changed or reset, user created, enabled, disabled or unlocked, roles changed, and role created, updated or deleted.
-- **Sidebar:** a module is shown only to users holding one of its permissions. HRM, CRM and Projects have none yet and always show. The POS till button needs `POS.Sell`.
+- **Sidebar:** a module is shown only to users holding one of its permissions. Since 2027-01-02 the menu and the home page show only links the user can open, read from each page's own policy (`PageAccess`, `NavMenu`). The POS till button needs `POS.Sell`.
 
 ## Status
 | Step | What | Status |
@@ -44,7 +44,7 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
 | 3 | Password policy, lockout, block disabled/left employees, forced password change, security log, no self-registration | Done |
 | 4 | Scopes (company, warehouse, POS terminal per user) | Not started |
 | 5 | Limits (approval amounts, discount per role, manager PIN at the till) | Not started |
-| 6 | HRM/CRM/Projects permissions (HRM still checks role names; some checks are commented out) | Not started |
+| 6 | HRM/CRM/Projects permissions | Done 2027-01-02: CRM and Projects one permission each; HRM by role HR/Admin, employees only their own profile and leave |
 
 ## Known gaps
 - No two-factor sign-in yet: suggested for Admin and Finance.
@@ -57,6 +57,14 @@ Users, roles and security for the whole ERP. Built in steps agreed with the owne
 - In-memory tests cannot check transactions or the unique email index.
 
 ## Change log (newest first)
+
+### 2027-01-02: everyone sees only what their role opens
+- HRM, CRM and Projects no longer open to every signed-in user. CRM needs `CRM.Records.Use` and Projects `TPM.Projects.Use` (only Admin holds them; tick them for the roles that need them). HRM is for HR and Admin; anyone with an employee record gets their own profile, leave application and leave report, whatever their role (claim `employee`). Leave approvals need the Manager role, as deciding already did. Names in `Erp.Core/Security/SectionPermissions.cs`.
+- The overview pages of Sales, Purchase & Inventory and Accounting need a permission of that module; before, a sign-in was enough.
+- Menu, home page and overview tiles are built from the pages' own policies. An outside stakeholder's home is My deposits, with an Expense report button for those who may open the construction reports; contact details and password are on their own page, My profile. `if-allowed` on a link shows plain text, or nothing, to someone who cannot open it.
+- New standard role **Construction Viewer** (`CON.Report.View`, `CON.Expense.View`) for stakeholders who may follow the building work.
+- Stakeholders no longer send in their own deposits: that needs the new `STK.Portal.Deposit`, which only Admin holds. Ticking it for the Stakeholder role turns it on.
+- No migration. Not committed yet.
 
 ### 2026-12-28: logins for outside stakeholders
 - New permissions `STK.*` and a standard role **Stakeholder** (only `STK.Portal.Own`). Finance Manager and Accountant get Stakeholders permissions in a new database; in an existing one tick them by hand.

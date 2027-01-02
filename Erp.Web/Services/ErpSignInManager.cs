@@ -65,7 +65,9 @@ namespace Erp.Web.Services
             var identity = await base.GenerateClaimsAsync(user);
             if (user.MustChangePassword) identity.AddClaim(new Claim(MustChangePasswordClaim, "true"));
             if (!string.IsNullOrWhiteSpace(user.FullName)) identity.AddClaim(new Claim(FullNameClaim, user.FullName));
-            if (await _db.Set<Stakeholder>().AnyAsync(s => s.UserId == user.Id) && !await _db.Set<Employee>().AnyAsync(e => e.UserId == user.Id))
+            if (await _db.Set<Employee>().AnyAsync(e => e.UserId == user.Id && !e.IsDeleted))
+                identity.AddClaim(new Claim(Erp.Core.Security.SectionPermissions.EmployeeClaim, "true"));
+            else if (await _db.Set<Stakeholder>().AnyAsync(s => s.UserId == user.Id))
                 identity.AddClaim(new Claim(OutsideStakeholderClaim, "true"));
             return identity;
         }

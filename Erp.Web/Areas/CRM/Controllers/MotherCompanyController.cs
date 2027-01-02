@@ -1,4 +1,6 @@
-﻿using Erp.Modules.CRM.DTOs;
+﻿using Microsoft.AspNetCore.Authorization;
+using Erp.Core.Security;
+using Erp.Modules.CRM.DTOs;
 using Erp.Modules.CRM.Services;
 using Erp.Modules.HRM.DTOs;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Erp.Web.Areas.CRM.Controllers
 {
     [Area("CRM")]
+    [Authorize(Policy = SectionPermissions.CrmUse)]
     public class MotherCompanyController : Controller
     {
         private readonly IMotherCompanyService _motherCompanyService;

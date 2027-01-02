@@ -1,4 +1,5 @@
-﻿using Erp.Modules.HRM.Services;
+﻿using Erp.Core.Security;
+using Erp.Modules.HRM.Services;
 using Erp.Web.Areas.HRM.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Erp.Web.Areas.HRM.Controllers
 {
     [Area("HRM")]
-    //[Authorize(Roles = "Admin")]
+    [Authorize(Policy = SectionPermissions.HrmManage)]
     public class HolidayController : Controller
     {
         private readonly IHolidayService _holidays;
